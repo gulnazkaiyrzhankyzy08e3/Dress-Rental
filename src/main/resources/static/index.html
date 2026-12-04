@@ -18,7 +18,7 @@
         <span class="mark">CR</span>
 
         <div>
-            <small>CSS-3008 · LAB 5</small>
+            <small>CSS-3008 · LAB 6</small>
             <h1>Clothing Rental</h1>
             <p>Secure rental operations · JWT access portal</p>
         </div>
@@ -54,16 +54,17 @@
 
             <hr>
 
-            <small>DEV ACCOUNTS ONLY</small>
+            <small>SECURE ACCESS</small>
 
-            <p>staff / staff-dev</p>
-            <p>manager / manager-dev</p>
+            <p>
+                Enter your assigned credentials.
+                Account passwords are not exposed
+                in the application source code.
+            </p>
 
         </aside>
 
         <section class="panel">
-
-            <!-- LOGIN -->
 
             <div id="loginPane">
 
@@ -92,8 +93,6 @@
 
             </div>
 
-            <!-- DASHBOARD -->
-
             <div id="sessionPane" hidden>
 
                 <div class="top">
@@ -106,8 +105,6 @@
 
                 </div>
 
-                <!-- USER INFORMATION -->
-
                 <div class="identity">
 
                     <strong id="who"></strong>
@@ -117,8 +114,6 @@
                     <span id="expiry"></span>
 
                 </div>
-
-                <!-- RENTAL STATUS -->
 
                 <h3>Current rental</h3>
 
@@ -154,8 +149,6 @@
 
                 </div>
 
-                <!-- CREATE RENTAL -->
-
                 <h3>1 · Create rental</h3>
 
                 <label for="businessKey">
@@ -175,8 +168,6 @@
                 <button id="create">
                     Create rental
                 </button>
-
-                <!-- MANAGE RENTAL -->
 
                 <h3>2 · Manage rental</h3>
 
@@ -203,8 +194,6 @@
 
                 </div>
 
-                <!-- PROTECTED ACTION -->
-
                 <h3>3 · Protected action</h3>
 
                 <p id="permission"></p>
@@ -213,15 +202,11 @@
                     Complete rental
                 </button>
 
-                <!-- ACTIVITY HISTORY -->
-
                 <h3>Session activity</h3>
 
                 <ul id="history"></ul>
 
             </div>
-
-            <!-- API RESPONSE -->
 
             <div class="output">
 
@@ -240,8 +225,6 @@
                 <pre id="result">Sign in to start.</pre>
 
             </div>
-
-            <!-- SECURITY TEST -->
 
             <button id="anonymous" class="link">
                 Test an API call without a token (401)
