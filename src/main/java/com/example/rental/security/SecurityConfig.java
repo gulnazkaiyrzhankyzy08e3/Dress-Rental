@@ -1,6 +1,7 @@
 package com.example.rental.security;
 
 import com.example.rental.handler.ApiError;
+import com.example.rental.handler.CorrelationFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
@@ -10,21 +11,22 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 
 import org.springframework.security.authentication.*;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 
 import org.springframework.security.core.userdetails.*;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.provisioning.JdbcUserDetailsManager;
 
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,13 +40,10 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
 import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
-
-    // 1. Password hashing
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -52,32 +51,50 @@ public class SecurityConfig {
                 .createDelegatingPasswordEncoder();
     }
 
-    // 2. STAFF and MANAGER users
+    @Bean
+    JdbcUserDetailsManager databaseUsers(
+            DataSource ds
+    ) {
+        return new JdbcUserDetailsManager(ds);
+    }
 
     @Bean
     @Profile("dev")
-    UserDetailsService devUsers(PasswordEncoder encoder) {
+    ApplicationRunner seedUsers(
+            JdbcUserDetailsManager users,
+            PasswordEncoder encoder,
 
-        return new InMemoryUserDetailsManager(
+            @Value("${CSS_STAFF_USERNAME:}")
+            String staff,
 
-                User.withUsername("staff")
-                        .password(encoder.encode("staff-dev"))
-                        .roles("STAFF")
-                        .build(),
+            @Value("${CSS_STAFF_PASSWORD:}")
+            String sp
+    ) {
 
-                User.withUsername("manager")
-                        .password(encoder.encode("manager-dev"))
-                        .roles("MANAGER")
-                        .build()
-        );
+        return args -> {
+
+            if (
+                    !staff.isBlank()
+                            && !sp.isBlank()
+                            && !users.userExists(staff)
+            ) {
+
+                users.createUser(
+                        User.withUsername(staff)
+                                .password(encoder.encode(sp))
+                                .roles("STAFF")
+                                .build()
+                );
+            }
+
+        };
     }
-
-    // 3. Authentication Manager
 
     @Bean
     AuthenticationManager authenticationManager(
             UserDetailsService users,
-            PasswordEncoder encoder) {
+            PasswordEncoder encoder
+    ) {
 
         DaoAuthenticationProvider provider =
                 new DaoAuthenticationProvider();
@@ -88,15 +105,13 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 
-    // 4. JWT Secret Key
-
     @Bean
     SecretKey jwtKey(
-            @Value("${app.jwt.secret}") String secret) {
+            @Value("${app.jwt.secret}") String secret
+    ) {
 
-        byte[] bytes = secret.getBytes(
-                StandardCharsets.UTF_8
-        );
+        byte[] bytes =
+                secret.getBytes(StandardCharsets.UTF_8);
 
         if (bytes.length < 32) {
             throw new IllegalArgumentException(
@@ -110,8 +125,6 @@ public class SecurityConfig {
         );
     }
 
-    // 5. JWT Encoder
-
     @Bean
     JwtEncoder jwtEncoder(SecretKey key) {
 
@@ -119,8 +132,6 @@ public class SecurityConfig {
                 new ImmutableSecret<>(key)
         );
     }
-
-    // 6. JWT Decoder
 
     @Bean
     JwtDecoder jwtDecoder(SecretKey key) {
@@ -139,8 +150,6 @@ public class SecurityConfig {
         return decoder;
     }
 
-    // 7. JWT Role Converter
-
     @Bean
     JwtAuthenticationConverter rolesFromToken() {
 
@@ -153,26 +162,12 @@ public class SecurityConfig {
         JwtAuthenticationConverter converter =
                 new JwtAuthenticationConverter();
 
-        converter.setJwtGrantedAuthoritiesConverter(roles);
+        converter.setJwtGrantedAuthoritiesConverter(
+                roles
+        );
 
         return converter;
     }
-
-    // 8. Correlation ID
-
-    private static String correlation(
-            HttpServletRequest request) {
-
-        String id = request.getHeader(
-                "X-Correlation-Id"
-        );
-
-        return id == null || id.isBlank()
-                ? UUID.randomUUID().toString()
-                : id;
-    }
-
-    // 9. Security error response
 
     private static void writeError(
             HttpServletRequest request,
@@ -180,8 +175,8 @@ public class SecurityConfig {
             ObjectMapper mapper,
             int status,
             String code,
-            String message)
-            throws java.io.IOException {
+            String message
+    ) throws java.io.IOException {
 
         response.setStatus(status);
 
@@ -198,17 +193,16 @@ public class SecurityConfig {
                 new ApiError(
                         code,
                         message,
-                        correlation(request)
+                        CorrelationFilter.correlation()
                 )
         );
     }
 
-    // 10. Security Filter Chain
-
     @Bean
     SecurityFilterChain api(
             HttpSecurity http,
-            ObjectMapper mapper) throws Exception {
+            ObjectMapper mapper
+    ) throws Exception {
 
         AuthenticationEntryPoint unauth =
                 (req, res, ex) -> writeError(
@@ -217,7 +211,7 @@ public class SecurityConfig {
                         mapper,
                         401,
                         "UNAUTHENTICATED",
-                        "valid token required"
+                        "Valid token required"
                 );
 
         AccessDeniedHandler forbidden =
@@ -227,14 +221,12 @@ public class SecurityConfig {
                         mapper,
                         403,
                         "FORBIDDEN",
-                        "not allowed for your role"
+                        "Not allowed for your role"
                 );
 
         return http
 
                 .authorizeHttpRequests(r -> r
-
-                        // Public website
 
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -242,30 +234,25 @@ public class SecurityConfig {
                                 "/index.html",
                                 "/style.css",
                                 "/app.js",
-                                "/favicon.ico"
+                                "/favicon.ico",
+                                "/images/**"
                         ).permitAll()
-
-                        // Internal error handling
 
                         .dispatcherTypeMatchers(
                                 DispatcherType.ERROR
                         ).permitAll()
 
-                        // Public login endpoint
-
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/api/v1/auth/login"
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/register"
                         ).permitAll()
-
-                        // Health check
 
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/actuator/health"
+                                "/actuator/health",
+                                "/actuator/info"
                         ).permitAll()
-
-                        // Swagger
 
                         .requestMatchers(
                                 "/swagger-ui.html",
@@ -274,41 +261,35 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
-                        // MANAGER only
-                        // RENTED -> RETURNED
-
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/rentals/*/complete"
-                        ).hasRole("MANAGER")
-
-                        // STAFF and MANAGER
-                        // BOOKED -> RENTED
+                        ).hasRole("STAFF")
 
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/rentals/*/start"
-                        ).hasAnyRole(
-                                "STAFF",
-                                "MANAGER"
-                        )
-
-                        // Protected API
+                        ).hasRole("STAFF")
 
                         .requestMatchers(
-                                "/api/v1/**",
+                                HttpMethod.POST,
+                                "/api/v1/customer/bookings/*/return"
+                        ).hasRole("CUSTOMER")
+
+                        .requestMatchers(
+                                "/api/v1/customer/**",
                                 "/api/me"
                         ).hasAnyRole(
-                                "STAFF",
-                                "MANAGER"
+                                "CUSTOMER",
+                                "STAFF"
                         )
 
-                        // Block other endpoints
+                        .requestMatchers(
+                                "/api/v1/**"
+                        ).hasRole("STAFF")
 
                         .anyRequest().denyAll()
                 )
-
-                // Stateless JWT authentication
 
                 .csrf(c -> c.disable())
 
@@ -322,14 +303,10 @@ public class SecurityConfig {
 
                 .httpBasic(b -> b.disable())
 
-                // 401 and 403 responses
-
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(unauth)
                         .accessDeniedHandler(forbidden)
                 )
-
-                // JWT Resource Server
 
                 .oauth2ResourceServer(o -> o
                         .jwt(j ->

@@ -1,7 +1,7 @@
-
 package org.example.rental;
 
-import com.example.rental.client.RentalNotifier;
+import com.example.rental.domain.RentalNotifier;
+
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.Mockito.*;
