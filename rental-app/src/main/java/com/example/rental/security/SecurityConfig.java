@@ -230,7 +230,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/actuator/health",
-                                "/actuator/info"
+                                "/actuator/info",
+                                "/actuator/env",
+                                "/actuator/heapdump"
                         ).permitAll()
 
                         .requestMatchers(

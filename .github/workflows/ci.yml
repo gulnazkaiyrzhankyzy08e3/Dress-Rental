@@ -41,6 +41,7 @@ jobs:
           CSS_DB_URL: jdbc:postgresql://localhost:5432/rental
           CSS_DB_USER: css
           CSS_DB_PASSWORD: css
+          CSS_JWT_SECRET: ${{ secrets.CSS_JWT_SECRET }}
         run: mvn -B -ntp verify
 
   deploy:
