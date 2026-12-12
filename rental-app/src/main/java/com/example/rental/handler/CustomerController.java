@@ -5,7 +5,7 @@ import com.example.rental.domain.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
-import org.springframework.security.provisioning.JdbcUserDetailsManager;
+import org.springframework.security.provisioning.UserDetailsManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
@@ -22,13 +22,13 @@ import java.util.*;
 public class CustomerController {
 
     private final JdbcTemplate db;
-    private final JdbcUserDetailsManager users;
+    private final UserDetailsManager users;
     private final PasswordEncoder encoder;
     private final RentalService rentals;
 
     public CustomerController(
             JdbcTemplate db,
-            JdbcUserDetailsManager users,
+            UserDetailsManager users,
             PasswordEncoder encoder,
             RentalService rentals
     ) {

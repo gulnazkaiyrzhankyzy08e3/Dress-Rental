@@ -47,4 +47,5 @@ springdoc:
 
 logging:
   pattern:
+
     level: "%5p correlationId=%X{correlationId:-}"

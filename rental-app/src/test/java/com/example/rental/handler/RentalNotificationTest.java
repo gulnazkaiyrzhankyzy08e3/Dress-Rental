@@ -1,4 +1,4 @@
-package com.example.rental.handler;
+package com.example.rental;
 
 import com.example.rental.config.Application;
 import com.example.rental.config.RentalService;

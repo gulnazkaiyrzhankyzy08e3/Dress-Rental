@@ -8,13 +8,11 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
+import org.springframework.security.provisioning.UserDetailsManager;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -26,9 +24,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 
 import org.springframework.security.core.userdetails.*;
-import org.springframework.security.provisioning.JdbcUserDetailsManager;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -47,47 +45,35 @@ public class SecurityConfig {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories
-                .createDelegatingPasswordEncoder();
-    }
-
-    @Bean
-    JdbcUserDetailsManager databaseUsers(
-            DataSource ds
-    ) {
-        return new JdbcUserDetailsManager(ds);
+        return new BCryptPasswordEncoder();
     }
 
     @Bean
     @Profile("dev")
-    ApplicationRunner seedUsers(
-            JdbcUserDetailsManager users,
+    UserDetailsManager devUsers(
             PasswordEncoder encoder,
-
-            @Value("${CSS_STAFF_USERNAME:}")
-            String staff,
-
-            @Value("${CSS_STAFF_PASSWORD:}")
-            String sp
+            @Value("${CSS_STAFF_USERNAME}") String staff,
+            @Value("${CSS_STAFF_PASSWORD}") String staffPassword,
+            @Value("${CSS_MANAGER_USERNAME}") String manager,
+            @Value("${CSS_MANAGER_PASSWORD}") String managerPassword
     ) {
+        return new InMemoryUserDetailsManager(
+                User.withUsername(staff)
+                        .password(encoder.encode(staffPassword))
+                        .roles("STAFF")
+                        .build(),
 
-        return args -> {
+                User.withUsername(manager)
+                        .password(encoder.encode(managerPassword))
+                        .roles("MANAGER")
+                        .build()
+        );
+    }
 
-            if (
-                    !staff.isBlank()
-                            && !sp.isBlank()
-                            && !users.userExists(staff)
-            ) {
-
-                users.createUser(
-                        User.withUsername(staff)
-                                .password(encoder.encode(sp))
-                                .roles("STAFF")
-                                .build()
-                );
-            }
-
-        };
+    @Bean
+    @Profile("!dev")
+    UserDetailsManager productionUsers() {
+        return new InMemoryUserDetailsManager();
     }
 
     @Bean
@@ -95,7 +81,6 @@ public class SecurityConfig {
             UserDetailsService users,
             PasswordEncoder encoder
     ) {
-
         DaoAuthenticationProvider provider =
                 new DaoAuthenticationProvider();
 
@@ -109,7 +94,6 @@ public class SecurityConfig {
     SecretKey jwtKey(
             @Value("${app.jwt.secret}") String secret
     ) {
-
         byte[] bytes =
                 secret.getBytes(StandardCharsets.UTF_8);
 
@@ -127,7 +111,6 @@ public class SecurityConfig {
 
     @Bean
     JwtEncoder jwtEncoder(SecretKey key) {
-
         return new NimbusJwtEncoder(
                 new ImmutableSecret<>(key)
         );
@@ -135,7 +118,6 @@ public class SecurityConfig {
 
     @Bean
     JwtDecoder jwtDecoder(SecretKey key) {
-
         NimbusJwtDecoder decoder =
                 NimbusJwtDecoder.withSecretKey(key)
                         .macAlgorithm(MacAlgorithm.HS256)
@@ -162,9 +144,7 @@ public class SecurityConfig {
         JwtAuthenticationConverter converter =
                 new JwtAuthenticationConverter();
 
-        converter.setJwtGrantedAuthoritiesConverter(
-                roles
-        );
+        converter.setJwtGrantedAuthoritiesConverter(roles);
 
         return converter;
     }
@@ -244,8 +224,7 @@ public class SecurityConfig {
 
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/register"
+                                "/api/v1/auth/login"
                         ).permitAll()
 
                         .requestMatchers(
