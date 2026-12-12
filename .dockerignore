@@ -1,7 +1,10 @@
-target
 .git
+.github
 .idea
+**/target
+**/.env
+**/.env.*
+**/*.iml
+**/*.log
 .env
 .env.*
-*.md
-*.iml
