@@ -1,343 +1,261 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Belle & Bloom | Luxury Dress Rental</title>
-    <link rel="stylesheet" href="/style.css">
-    <script src="/app.js" defer></script>
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#fff5f8">
+
+    <title>Belle & Bloom — Dress Rental</title>
+
+    <link rel="stylesheet" href="/style.css?v=30">
+    <script src="/app.js?v=30" defer></script>
 </head>
-<body>
+
+<body class="home-page" data-page="home">
+
+<!-- HEADER -->
 
 <header class="header">
-    <a href="#" class="logo">Belle & Bloom ♕</a>
-    <nav>
-        <a href="#collection">Collection</a>
-        <a href="#stylist">Personal stylist</a>
-        <button id="favoritesButton">♡ Favorites (<span id="favCount">0</span>)</button>
-        <a href="#studio">My account</a>
-    </nav>
+
+    <div class="header-container">
+
+        <a href="/index.html" class="logo">
+            <span class="logo-crown">♕</span>
+
+            <span class="logo-text">
+                Belle & Bloom
+                <small>DRESS RENTAL</small>
+            </span>
+        </a>
+
+        <nav class="navigation">
+
+            <a href="/index.html" class="active">
+                Home
+            </a>
+
+            <a href="/collection.html">
+                Collection
+            </a>
+
+        </nav>
+
+        <div class="header-actions">
+
+            <a href="/login.html"
+               class="btn btn-outline"
+               id="accountLink">
+                Sign in
+            </a>
+
+            <a href="/register.html"
+               class="btn btn-primary"
+               id="registerLink">
+                Register
+            </a>
+
+        </div>
+
+    </div>
+
 </header>
 
-<section class="hero">
-    <div class="hero-content">
-        <span class="eyebrow">THE LUXURY RENTAL COLLECTION</span>
-        <h1>Your dress.<br>Your moment.<br>Your magic.</h1>
-        <p>Beautiful dresses for unforgettable moments.
-            Find your perfect look with Belle & Bloom.</p>
-        <a href="#collection" class="button">Explore collection ♡</a>
-    </div>
-    <img src="/images/dress-1.jpg" alt="Luxury evening dress">
-</section>
+<!-- MAIN -->
 
-<div class="benefits">
-    <span>✧ Premium collection</span>
-    <span>♡ Made for your moment</span>
-    <span>♕ Affordable luxury</span>
-    <span>✧ Easy online booking</span>
-</div>
+<main class="home-main">
 
-<main>
+    <!-- HERO -->
 
-    <section id="collection" class="section">
-        <div class="section-heading">
-            <span class="eyebrow">FIND YOUR MAGIC</span>
-            <h2>The Dream Collection</h2>
-            <p>Discover your next unforgettable look.</p>
-        </div>
+    <section class="hero">
 
-        <div id="categories" class="categories"></div>
+        <div class="hero-content">
 
-        <div class="filters">
-            <input id="search" placeholder="Search your dream dress...">
-
-            <select id="sizeFilter">
-                <option value="">All sizes</option>
-                <option>XS</option>
-                <option>S</option>
-                <option>M</option>
-                <option>L</option>
-                <option>XL</option>
-            </select>
-
-            <select id="colorFilter">
-                <option value="">All colors</option>
-                <option>Pink</option>
-                <option>White</option>
-                <option>Black</option>
-                <option>Blue</option>
-                <option>Green</option>
-                <option>Gold</option>
-                <option>Silver</option>
-                <option>Purple</option>
-                <option>Red</option>
-                <option>Peach</option>
-            </select>
-
-            <select id="priceSort">
-                <option value="">Sort by price</option>
-                <option value="asc">Low to High</option>
-                <option value="desc">High to Low</option>
-            </select>
-
-            <select id="ratingFilter">
-                <option value="0">All ratings</option>
-                <option value="4">4+ stars</option>
-                <option value="5">5 stars</option>
-            </select>
-
-            <button id="resetFilters" class="outline">Reset</button>
-        </div>
-
-        <p id="dressCount"></p>
-        <div id="catalog" class="catalog"></div>
-    </section>
-
-    <section id="stylist" class="stylist section">
-        <span class="eyebrow">YOUR PERSONAL STYLIST</span>
-        <h2>Find your perfect dress ✧</h2>
-        <p>Tell us about your dream look.</p>
-
-        <form id="stylistForm">
-            <label>Occasion</label>
-            <select id="stylistCategory">
-                <option value="Ball gowns">Birthday / Graduation</option>
-                <option value="Bridal">Wedding</option>
-                <option value="Evening">Evening / Romantic date</option>
-            </select>
-
-            <label>Your size</label>
-            <select id="stylistSize">
-                <option>XS</option>
-                <option>S</option>
-                <option>M</option>
-                <option>L</option>
-                <option>XL</option>
-            </select>
-
-            <label>Maximum budget (₸)</label>
-            <input id="stylistBudget" type="number"
-                   min="1" value="25000" required>
-
-            <button type="submit">Find my dream dress ♡</button>
-        </form>
-
-        <div id="stylistResults" class="catalog"></div>
-    </section>
-
-    <section id="studio" class="section">
-        <div class="section-heading">
-            <span class="eyebrow">YOUR PRIVATE STUDIO</span>
-            <h2>My Account</h2>
-        </div>
-
-        <div id="authPanel" class="auth-grid">
-
-            <form id="loginForm" class="panel">
-                <h2>Welcome back ♡</h2>
-
-                <label>Username or email</label>
-                <input id="loginUsername" required>
-
-                <label>Password</label>
-                <input id="loginPassword" type="password" required>
-
-                <button type="submit">Sign in</button>
-            </form>
-
-            <form id="registerForm" class="panel">
-                <h2>Create an account</h2>
-
-                <label>Full name</label>
-                <input id="registerName" required>
-
-                <label>Email</label>
-                <input id="registerEmail" type="email" required>
-
-                <label>Phone</label>
-                <input id="registerPhone" type="tel" required>
-
-                <label>Password</label>
-                <input id="registerPassword" type="password"
-                       minlength="8" required>
-
-                <button type="submit">Join Belle & Bloom</button>
-            </form>
-
-        </div>
-
-        <div id="dashboard" class="panel" hidden>
-
-            <div class="dashboard-header">
-                <div>
-                    <h2 id="dashboardTitle">My dashboard</h2>
-                    <p id="userInfo"></p>
-                    <p id="sessionTime"></p>
-                </div>
-                <button id="logoutButton" class="outline">Sign out</button>
+            <div class="hero-decoration">
+                ✧ ♕ ✧
             </div>
 
-            <h3>My reservations</h3>
+            <span class="eyebrow">
+                BELLE & BLOOM
+            </span>
 
-            <button id="refreshBookings" class="outline">
-                Refresh reservations
-            </button>
+            <h1>
+                Find your
+                <br>
+                <em>fairytale dress.</em>
+            </h1>
 
-            <div id="bookings"></div>
+            <p>
+                Beautiful dresses for your
+                most unforgettable moments.
+            </p>
+
+            <a href="/collection.html"
+               class="btn btn-primary hero-button">
+
+                Explore Collection
+                <span>→</span>
+
+            </a>
 
         </div>
+
+        <div class="hero-image">
+
+            <img src="/images/dress-1.jpg"
+                 alt="Belle and Bloom princess dress">
+
+            <div class="hero-image-label">
+                The Princess Collection
+            </div>
+
+        </div>
+
     </section>
 
-    <section id="adminPanel" class="section panel" hidden>
+    <!-- COLLECTION PREVIEW -->
+
+    <section class="featured-section">
 
         <div class="section-heading">
-            <span class="eyebrow">BELLE & BLOOM MANAGEMENT</span>
-            <h2>Admin Dashboard ♕</h2>
+
+            <span class="eyebrow">
+                OUR COLLECTION
+            </span>
+
+            <h2>Choose your style</h2>
+
+            <div class="gold-decoration">
+                ── ✧ ──
+            </div>
+
         </div>
 
-        <div class="stats">
-            <article>
-                <span>👗</span>
-                <h2 id="statDresses">0</h2>
-                <p>Dresses</p>
-            </article>
+        <div class="featured-grid">
 
-            <article>
-                <span>📅</span>
-                <h2 id="statBookings">0</h2>
-                <p>Reservations</p>
-            </article>
+            <!-- PRINCESS -->
 
-            <article>
-                <span>💌</span>
-                <h2 id="statReviews">0</h2>
-                <p>Reviews</p>
-            </article>
+            <a href="/collection.html"
+               class="featured-card">
 
-            <article>
-                <span>⭐</span>
-                <h2 id="statRating">0</h2>
-                <p>Average rating</p>
-            </article>
+                <div class="featured-image">
+
+                    <img src="/images/dress-2.jpg"
+                         alt="Princess dresses"
+                         loading="lazy">
+
+                </div>
+
+                <div class="featured-info">
+
+                    <h3>Princess</h3>
+
+                    <span>
+                        Explore →
+                    </span>
+
+                </div>
+
+            </a>
+
+            <!-- EVENING -->
+
+            <a href="/collection.html"
+               class="featured-card">
+
+                <div class="featured-image">
+
+                    <img src="/images/dress-7.jpg"
+                         alt="Evening dresses"
+                         loading="lazy">
+
+                </div>
+
+                <div class="featured-info">
+
+                    <h3>Evening</h3>
+
+                    <span>
+                        Explore →
+                    </span>
+
+                </div>
+
+            </a>
+
+            <!-- BRIDAL -->
+
+            <a href="/collection.html"
+               class="featured-card">
+
+                <div class="featured-image">
+
+                    <img src="/images/dress-12.jpg"
+                         alt="Bridal dresses"
+                         loading="lazy">
+
+                </div>
+
+                <div class="featured-info">
+
+                    <h3>Bridal</h3>
+
+                    <span>
+                        Explore →
+                    </span>
+
+                </div>
+
+            </a>
+
         </div>
-
-        <form id="dressForm">
-            <h2 id="dressFormTitle">Add new dress</h2>
-
-            <input id="editDressId" type="hidden">
-
-            <label>Dress name</label>
-            <input id="dressName" maxlength="150" required>
-
-            <label>Category</label>
-            <select id="dressCategory">
-                <option>Ball gowns</option>
-                <option>Evening</option>
-                <option>Bridal</option>
-            </select>
-
-            <label>Color</label>
-            <input id="dressColor" required>
-
-            <label>Price (₸)</label>
-            <input id="dressPrice" type="number" min="1" required>
-
-            <label>Available sizes</label>
-            <input id="dressSizes" placeholder="XS S M L" required>
-
-            <label>Image path</label>
-            <input id="dressImage"
-                   placeholder="/images/dress-16.jpg" required>
-
-            <label>Description</label>
-            <textarea id="dressDescription" maxlength="2000"></textarea>
-
-            <button type="submit">Save dress ♡</button>
-            <button id="cancelEdit" type="button" class="outline">
-                Clear form
-            </button>
-        </form>
-
-        <h2>Manage collection</h2>
-        <div id="adminDressList"></div>
 
     </section>
 
 </main>
 
-<dialog id="bookingDialog">
-    <button class="close" data-close="bookingDialog">×</button>
+<!-- FOOTER -->
 
-    <h2 id="bookingTitle">Reserve your dress</h2>
+<footer class="footer">
 
-    <form id="bookingForm">
+    <div class="footer-container">
 
-        <label>Size</label>
-        <select id="bookingSize" required></select>
+        <div class="footer-brand">
 
-        <label>Pickup date</label>
-        <input id="pickup" type="date" required>
+            <span class="footer-crown">
+                ♕
+            </span>
 
-        <label>Return date</label>
-        <input id="due" type="date" required>
+            <h3>Belle & Bloom</h3>
 
-        <div id="customerEmailBox" hidden>
-            <label>Customer email</label>
-            <input id="customerEmail" type="email">
+            <p>Dress Rental · Almaty</p>
+
         </div>
 
-        <p id="bookingPrice"></p>
+        <div class="footer-navigation">
 
-        <button type="submit">Confirm reservation ♡</button>
+            <a href="/index.html">Home</a>
 
-    </form>
-</dialog>
+            <a href="/collection.html">Collection</a>
 
-<dialog id="reviewDialog">
-    <button class="close" data-close="reviewDialog">×</button>
+            <a href="/login.html">My Account</a>
 
-    <h2 id="reviewTitle">Customer reviews</h2>
-
-    <div id="reviewList"></div>
-
-    <form id="reviewForm">
-
-        <h3>Share your experience</h3>
-
-        <div id="starPicker" class="star-picker">
-            <button type="button" data-star="1">☆</button>
-            <button type="button" data-star="2">☆</button>
-            <button type="button" data-star="3">☆</button>
-            <button type="button" data-star="4">☆</button>
-            <button type="button" data-star="5">☆</button>
         </div>
 
-        <textarea id="reviewComment" maxlength="1000"
-                  placeholder="Tell us about your dress..." required></textarea>
+        <div class="footer-copyright">
 
-        <button type="submit">Publish review ♡</button>
+            © 2026 Belle & Bloom.
+            All rights reserved.
 
-    </form>
-</dialog>
+        </div>
 
-<dialog id="compareDialog">
-    <button class="close" data-close="compareDialog">×</button>
-    <h2>Compare your favorites</h2>
-    <div id="compareResults"></div>
-</dialog>
+    </div>
 
-<button id="compareButton" class="floating-button" hidden>
-    Compare (<span id="compareCount">0</span>/2)
-</button>
-
-<div id="toast" role="status" hidden></div>
-
-<footer>
-    <h2>Belle & Bloom ♕</h2>
-    <p>Every girl deserves her fairytale.</p>
-    <p>Luxury Dress Rental · Kazakhstan</p>
-    <small>© 2026 Belle & Bloom</small>
 </footer>
+
+<div id="toast" class="toast" hidden></div>
 
 </body>
 </html>

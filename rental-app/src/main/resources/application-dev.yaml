@@ -5,6 +5,18 @@ spring:
     password: ${CSS_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+server:
+  port: 8080
+
 app:
   downstream:
     base-url: http://localhost:9090
@@ -12,3 +24,9 @@ app:
 
   jwt:
     secret: ${CSS_JWT_SECRET}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,1429 +1,2861 @@
-const el = id => document.getElementById(id);
 
-let accessToken = null;
+"use strict";
+
+/* =========================================
+   BELLE & BLOOM
+   Minimal Dress Rental
+   ========================================= */
+
+const $ = id => document.getElementById(id);
+
+const PAGE = document.body.dataset.page;
+
+const API = {
+    login: "/api/v1/auth/login",
+    register: "/api/v1/auth/register",
+    me: "/api/me",
+    dresses: "/api/v1/dresses",
+    bookings: "/api/v1/customer/bookings",
+    rentals: "/api/v1/rentals",
+    adminDresses: "/api/v1/admin/dresses"
+};
+
+const TOKEN_KEY = "belle_bloom_token";
+const EXPIRY_KEY = "belle_bloom_expiry";
+const PENDING_KEY = "belle_bloom_pending_dress";
+
+let accessToken = sessionStorage.getItem(TOKEN_KEY);
+
+let currentUser = null;
 let currentRoles = [];
-let currentUsername = '';
+
 let dresses = [];
-let favorites = new Set();
-let compared = new Set();
+let bookings = [];
 
-let category = 'All dresses';
-let onlyFav = false;
-let chosen = null;
-let reviewDressId = null;
-let selectedRating = 0;
-let pendingBooking = null;
-let sessionTimer = null;
-let deadline = 0;
-let generation = 0;
+let selectedDress = null;
+let selectedBooking = null;
+let selectedDeleteDress = null;
+
 let toastTimer = null;
+let sessionTimer = null;
 
-// ==============================
-// HELPERS
-// ==============================
+
+/* =========================================
+   1. HELPER FUNCTIONS
+   ========================================= */
+
+function on(id, event, handler) {
+    const element = $(id);
+
+    if (element) {
+        element.addEventListener(event, handler);
+    }
+}
+
+function text(id, value) {
+    const element = $(id);
+
+    if (element) {
+        element.textContent = value ?? "";
+    }
+}
+
+function show(id, visible = true) {
+    const element = $(id);
+
+    if (element) {
+        element.hidden = !visible;
+    }
+}
+
+function value(id) {
+    return $(id)?.value ?? "";
+}
+
+function setValue(id, newValue) {
+    if ($(id)) {
+        $(id).value = newValue ?? "";
+    }
+}
 
 function escapeHtml(value) {
-    return String(value ?? '')
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 }
 
-function money(value) {
-    return Number(value).toLocaleString('ru-RU') + ' ₸';
+function money(amount) {
+    return new Intl.NumberFormat("ru-RU")
+        .format(Number(amount) || 0) + " ₸";
 }
 
-function toast(message) {
-    clearTimeout(toastTimer);
-
-    el('toast').textContent = message;
-    el('toast').hidden = false;
-
-    toastTimer = setTimeout(() => {
-        el('toast').hidden = true;
-    }, 3500);
+function normalize(value) {
+    return String(value ?? "")
+        .trim()
+        .toLowerCase();
 }
 
-function hasRole(role) {
-    return currentRoles.includes('ROLE_' + role);
+function safeImage(path) {
+    const image = String(path ?? "");
+
+    if (/^\/images\/[a-zA-Z0-9._-]+$/.test(image)) {
+        return image;
+    }
+
+    return "/images/dress-1.jpg";
 }
 
-function isStaff() {
-    return hasRole('STAFF') || hasRole('ADMIN');
+function dressSizes(dress) {
+    if (Array.isArray(dress?.sizes)) {
+        return dress.sizes;
+    }
+
+    return String(dress?.sizes ?? "")
+        .split(/[\s,]+/)
+        .filter(Boolean);
 }
 
 function today() {
     const date = new Date();
 
-    return [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, '0'),
-        String(date.getDate()).padStart(2, '0')
-    ].join('-');
+    const year = date.getFullYear();
+
+    const month = String(
+        date.getMonth() + 1
+    ).padStart(2, "0");
+
+    const day = String(
+        date.getDate()
+    ).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
 }
 
-function stars(value) {
-    const rating = Math.max(
-        0,
-        Math.min(5, Math.round(Number(value) || 0))
-    );
-
-    return '★'.repeat(rating) + '☆'.repeat(5 - rating);
-}
-
-// ==============================
-// API CONNECTION
-// ==============================
-
-async function api(path, options = {}, auth = true) {
-
-    const headers = {
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
-    };
-
-    const requestToken = accessToken;
-
-    if (auth && requestToken) {
-        headers.Authorization = 'Bearer ' + requestToken;
+function formatDate(date) {
+    if (!date) {
+        return "—";
     }
 
-    try {
-
-        const response = await fetch(path, {
-            ...options,
-            headers
-        });
-
-        const text = await response.text();
-
-        let data = {};
-
-        try {
-            data = text ? JSON.parse(text) : {};
-        } catch {
-            data = { message: text };
-        }
-
-        if (response.status === 401
-            && auth
-            && requestToken
-            && requestToken === accessToken) {
-
-            logout(false);
-            toast('Your session has expired. Please sign in.');
-        }
-
-        return {
-            status: response.status,
-            data
-        };
-
-    } catch {
-
-        return {
-            status: 0,
-            data: {
-                message: 'Cannot connect to server'
-            }
-        };
-    }
-}
-
-// ==============================
-// LOAD DRESSES
-// ==============================
-
-async function loadDresses() {
-
-    const result = await api(
-        '/api/v1/dresses',
-        {},
-        false
+    const parsed = new Date(
+        String(date).slice(0, 10) + "T00:00:00"
     );
 
-    if (result.status !== 200) {
-        toast('Cannot load dress collection');
+    if (Number.isNaN(parsed.getTime())) {
+        return String(date);
+    }
+
+    return parsed.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+}
+
+function rentalDays(pickup, due) {
+    if (!pickup || !due) {
+        return 0;
+    }
+
+    const start = Date.parse(
+        pickup + "T00:00:00Z"
+    );
+
+    const end = Date.parse(
+        due + "T00:00:00Z"
+    );
+
+    if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        end < start
+    ) {
+        return 0;
+    }
+
+    return Math.round(
+        (end - start) / 86400000
+    ) + 1;
+}
+
+function showError(id, message) {
+    text(id, message);
+    show(id, true);
+}
+
+function clearError(id) {
+    text(id, "");
+    show(id, false);
+}
+
+function setBusy(id, busy, label) {
+    const button = $(id);
+
+    if (!button) {
         return;
     }
 
-    dresses = result.data.map(d => ({
-        ...d,
-        id: Number(d.id),
-        price: Number(d.price),
-        rating: Number(d.rating || 0),
-        review_count: Number(d.review_count || 0),
-        sizes: Array.isArray(d.sizes)
-            ? d.sizes
-            : String(d.sizes).split(' ')
-    }));
+    if (busy) {
+        button.dataset.originalText =
+            button.textContent.trim();
 
-    catalog();
+        button.disabled = true;
+        button.textContent = label || "Please wait...";
+    } else {
+        button.disabled = false;
+
+        if (button.dataset.originalText) {
+            button.textContent =
+                button.dataset.originalText;
+
+            delete button.dataset.originalText;
+        }
+    }
 }
 
-// ==============================
-// DRESS CARDS
-// ==============================
+function toast(message, type = "success") {
+    const element = $("toast");
 
-function dressCard(dress) {
-
-    return `
-        <article class="dress">
-
-            <div class="dress-art">
-
-                <img class="dress-photo"
-                     src="${escapeHtml(dress.image)}"
-                     alt="${escapeHtml(dress.name)}"
-                     loading="lazy">
-
-                <span class="tag">
-                    ${escapeHtml(dress.category)}
-                </span>
-
-                <button class="heart"
-                        data-fav="${dress.id}"
-                        aria-label="Toggle favorite">
-                    ${favorites.has(dress.id) ? '♥' : '♡'}
-                </button>
-
-            </div>
-
-            <div class="dress-info">
-
-                <small>
-                    ${escapeHtml(dress.color)}
-                    · ${escapeHtml(dress.sizes.join(' / '))}
-                </small>
-
-                <h3>${escapeHtml(dress.name)}</h3>
-
-                <div class="dress-rating">
-                    ${stars(dress.rating)}
-                    ${dress.rating.toFixed(1)}
-                </div>
-
-                <p>
-                    ${escapeHtml(
-        dress.description ||
-        'An elegant dress for your special moment.'
-    )}
-                </p>
-
-                <span class="price">
-                    ${money(dress.price)}
-                </span>
-
-                <small>/ rental</small>
-
-                <button data-book="${dress.id}">
-                    Reserve this dress ♡
-                </button>
-
-                <button class="review-button"
-                        data-review="${dress.id}">
-                    Reviews (${dress.review_count})
-                </button>
-
-                <button class="outline"
-                        data-compare="${dress.id}">
-                    ${compared.has(dress.id)
-        ? '✓ Selected'
-        : '+ Compare dress'}
-                </button>
-
-            </div>
-
-        </article>
-    `;
-}
-
-// ==============================
-// CATALOG AND FILTERS
-// ==============================
-
-function catalog() {
-
-    el('favCount').textContent = favorites.size;
-
-    const categories = [
-        'All dresses',
-        'Ball gowns',
-        'Evening',
-        'Bridal'
-    ];
-
-    el('categories').innerHTML = categories.map(item => `
-        <button
-            class="${category === item ? 'active' : ''}"
-            data-category="${item}">
-            ${item}
-        </button>
-    `).join('');
-
-    const search = el('search').value.toLowerCase().trim();
-    const size = el('sizeFilter').value;
-    const color = el('colorFilter').value;
-    const rating = Number(el('ratingFilter').value);
-    const sort = el('priceSort').value;
-
-    let filtered = dresses.filter(d =>
-
-        (category === 'All dresses'
-            || d.category === category)
-
-        && (!onlyFav || favorites.has(d.id))
-
-        && d.name.toLowerCase().includes(search)
-
-        && (!size || d.sizes.includes(size))
-
-        && (!color || d.color === color)
-
-        && d.rating >= rating
-    );
-
-    if (sort === 'asc') {
-        filtered.sort((a, b) => a.price - b.price);
+    if (!element) {
+        return;
     }
 
-    if (sort === 'desc') {
-        filtered.sort((a, b) => b.price - a.price);
-    }
+    clearTimeout(toastTimer);
 
-    el('dressCount').textContent =
-        filtered.length + ' beautiful dresses found';
+    element.textContent = message;
+    element.className = `toast ${type}`;
+    element.hidden = false;
 
-    el('catalog').innerHTML =
-        filtered.map(dressCard).join('')
-        || '<p>No matching dresses found.</p>';
-
-    el('favoritesButton').setAttribute(
-        'aria-pressed',
-        String(onlyFav)
-    );
+    toastTimer = setTimeout(() => {
+        element.hidden = true;
+    }, 3500);
 }
 
-el('categories').onclick = event => {
+function openDialog(id) {
+    const dialog = $(id);
 
-    const button = event.target.closest('[data-category]');
+    if (dialog && !dialog.open) {
+        dialog.showModal();
+    }
+}
 
-    if (!button) return;
+function closeDialog(id) {
+    const dialog = $(id);
 
-    category = button.dataset.category;
-    onlyFav = false;
+    if (dialog?.open) {
+        dialog.close();
+    }
+}
 
-    catalog();
-};
 
-el('search').oninput = catalog;
-el('sizeFilter').onchange = catalog;
-el('colorFilter').onchange = catalog;
-el('ratingFilter').onchange = catalog;
-el('priceSort').onchange = catalog;
+/* =========================================
+   2. BACKEND API
+   ========================================= */
 
-el('resetFilters').onclick = () => {
+async function request(
+    url,
+    method = "GET",
+    body = null,
+    authenticated = true
+) {
+    const headers = {
+        "Accept": "application/json"
+    };
 
-    category = 'All dresses';
-    onlyFav = false;
+    if (body !== null) {
+        headers["Content-Type"] =
+            "application/json";
+    }
 
-    el('search').value = '';
-    el('sizeFilter').value = '';
-    el('colorFilter').value = '';
-    el('ratingFilter').value = '0';
-    el('priceSort').value = '';
+    if (authenticated && accessToken) {
+        headers["Authorization"] =
+            `Bearer ${accessToken}`;
+    }
 
-    catalog();
-};
-
-// ==============================
-// LOGIN
-// ==============================
-
-el('loginForm').onsubmit = async event => {
-
-    event.preventDefault();
-
-    const button = event.submitter;
-    button.disabled = true;
+    let response;
 
     try {
+        response = await fetch(url, {
+            method,
+            headers,
+            cache: "no-store",
 
-        const result = await api(
-            '/api/v1/auth/login',
-            {
-                method: 'POST',
-                body: JSON.stringify({
-                    username: el('loginUsername').value.trim(),
-                    password: el('loginPassword').value
-                })
-            },
-            false
+            body: body !== null
+                ? JSON.stringify(body)
+                : undefined
+        });
+    } catch (error) {
+        throw new Error(
+            "Cannot connect to the server."
         );
+    }
 
-        if (result.status !== 200) {
+    const raw = await response.text();
 
-            toast(result.data.message || 'Login failed');
-            return;
+    let data = null;
+
+    if (raw) {
+        try {
+            data = JSON.parse(raw);
+        } catch {
+            data = null;
+        }
+    }
+
+    if (!response.ok) {
+        if (
+            response.status === 401 &&
+            authenticated &&
+            accessToken
+        ) {
+            clearSession();
+
+            if (
+                ["customer", "staff", "admin"]
+                    .includes(PAGE)
+            ) {
+                window.location.replace(
+                    "/login.html"
+                );
+            } else {
+                updateHeader();
+            }
         }
 
-        accessToken = result.data.accessToken;
+        let message =
+            data?.message ||
+            data?.detail ||
+            data?.error ||
+            "";
 
-        const token = accessToken;
-
-        const profile = await api('/api/me');
-
-        if (profile.status !== 200
-            || accessToken !== token) {
-
-            logout(false);
-            toast('Cannot load account');
-            return;
+        if (typeof message !== "string") {
+            message = "";
         }
 
-        currentUsername =
-            profile.data.username
-            || profile.data.name
-            || el('loginUsername').value.trim();
+        if (!message) {
+            switch (response.status) {
+                case 400:
+                    message = "Invalid information.";
+                    break;
 
-        currentRoles = (profile.data.roles || [])
-            .map(role => {
+                case 401:
+                    message = "Invalid login or password.";
+                    break;
 
-                const value = typeof role === 'string'
+                case 403:
+                    message = "Access denied.";
+                    break;
+
+                case 404:
+                    message = "Resource not found.";
+                    break;
+
+                case 409:
+                    message =
+                        "This operation conflicts with existing data.";
+                    break;
+
+                default:
+                    message =
+                        "Server error. Please try again.";
+            }
+        }
+
+        const error = new Error(message);
+
+        error.status = response.status;
+
+        throw error;
+    }
+
+    return data;
+}
+
+
+/* =========================================
+   3. JWT SESSION AND ROLES
+   ========================================= */
+
+function hasRole(role) {
+    return currentRoles.includes(role);
+}
+
+function dashboardUrl() {
+    if (hasRole("ADMIN")) {
+        return "/admin.html";
+    }
+
+    if (hasRole("STAFF")) {
+        return "/staff.html";
+    }
+
+    if (hasRole("CUSTOMER")) {
+        return "/customer.html";
+    }
+
+    return "/login.html";
+}
+
+function clearSession() {
+    accessToken = null;
+    currentUser = null;
+    currentRoles = [];
+
+    clearTimeout(sessionTimer);
+
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(EXPIRY_KEY);
+}
+
+function saveSession(data) {
+    if (!data?.accessToken) {
+        throw new Error(
+            "Server did not return an access token."
+        );
+    }
+
+    accessToken = data.accessToken;
+
+    const expiresIn =
+        Number(data.expiresIn) || 900;
+
+    const expiry =
+        Date.now() + expiresIn * 1000;
+
+    sessionStorage.setItem(
+        TOKEN_KEY,
+        accessToken
+    );
+
+    sessionStorage.setItem(
+        EXPIRY_KEY,
+        String(expiry)
+    );
+
+    scheduleExpiry();
+}
+
+function scheduleExpiry() {
+    clearTimeout(sessionTimer);
+
+    const expiry = Number(
+        sessionStorage.getItem(EXPIRY_KEY)
+    );
+
+    if (!expiry) {
+        return;
+    }
+
+    const remaining = expiry - Date.now();
+
+    if (remaining <= 0) {
+        expireSession();
+        return;
+    }
+
+    sessionTimer = setTimeout(
+        expireSession,
+        remaining
+    );
+}
+
+function expireSession() {
+    clearSession();
+
+    if (
+        ["customer", "staff", "admin"]
+            .includes(PAGE)
+    ) {
+        window.location.replace("/login.html");
+    } else {
+        updateHeader();
+
+        closeDialog("bookingDialog");
+
+        toast(
+            "Session expired. Please sign in again.",
+            "error"
+        );
+    }
+}
+
+async function loadProfile() {
+    if (!accessToken) {
+        return false;
+    }
+
+    const profile = await request(API.me);
+
+    currentUser = profile;
+
+    const authorities =
+        profile.authorities ||
+        profile.roles ||
+        [];
+
+    currentRoles = authorities
+        .map(role => {
+            const name =
+                typeof role === "string"
                     ? role
                     : role.authority;
 
-                return value.startsWith('ROLE_')
-                    ? value
-                    : 'ROLE_' + value;
-            });
+            return String(name || "")
+                .replace(/^ROLE_/, "")
+                .toUpperCase();
+        })
+        .filter(Boolean);
 
-        el('loginPassword').value = '';
-
-        startSession(result.data.expiresIn || 900);
-
-        updateRoleInterface();
-
-        await loadFavorites();
-        await refreshBookings();
-
-        if (hasRole('ADMIN')) {
-            await loadAdmin();
-        }
-
-        toast('Welcome to Belle & Bloom ♡');
-
-        if (pendingBooking !== null) {
-
-            const id = pendingBooking;
-            pendingBooking = null;
-
-            openBooking(id);
-        }
-
-    } finally {
-        button.disabled = false;
+    if (
+        !hasRole("CUSTOMER") &&
+        !hasRole("STAFF") &&
+        !hasRole("ADMIN")
+    ) {
+        throw new Error(
+            "Your account has no supported role."
+        );
     }
-};
 
-// ==============================
-// REGISTER
-// ==============================
+    return true;
+}
 
-el('registerForm').onsubmit = async event => {
+async function restoreSession() {
+    if (!accessToken) {
+        return false;
+    }
 
-    event.preventDefault();
+    const expiry = Number(
+        sessionStorage.getItem(EXPIRY_KEY)
+    );
 
-    const button = event.submitter;
-    button.disabled = true;
+    if (!expiry || Date.now() >= expiry) {
+        clearSession();
+        return false;
+    }
 
     try {
+        await loadProfile();
 
-        const result = await api(
-            '/api/v1/auth/register',
+        scheduleExpiry();
+
+        return true;
+    } catch (error) {
+        clearSession();
+
+        return false;
+    }
+}
+
+function updateHeader() {
+    const account = $("accountLink");
+
+    if (account) {
+        account.textContent = currentUser
+            ? "My Account"
+            : "Sign in";
+
+        account.href = currentUser
+            ? dashboardUrl()
+            : "/login.html";
+    }
+
+    show("registerLink", !currentUser);
+}
+
+function logout() {
+    clearSession();
+
+    sessionStorage.removeItem(PENDING_KEY);
+
+    window.location.replace("/index.html");
+}
+
+function protectDashboard(requiredRole) {
+    if (!currentUser) {
+        window.location.replace("/login.html");
+        return false;
+    }
+
+    if (!hasRole(requiredRole)) {
+        window.location.replace(dashboardUrl());
+        return false;
+    }
+
+    text(
+        "userInfo",
+        currentUser.username
+    );
+
+    show("dashboard", true);
+
+    return true;
+}
+
+
+/* =========================================
+   4. LOGIN
+   ========================================= */
+
+async function login(event) {
+    event.preventDefault();
+
+    clearError("loginError");
+
+    const username =
+        value("loginUsername").trim();
+
+    const password =
+        value("loginPassword");
+
+    if (!username || !password) {
+        showError(
+            "loginError",
+            "Enter your username and password."
+        );
+
+        return;
+    }
+
+    setBusy(
+        "loginSubmit",
+        true,
+        "Signing in..."
+    );
+
+    try {
+        const data = await request(
+            API.login,
+            "POST",
             {
-                method: 'POST',
-                body: JSON.stringify({
-                    fullName: el('registerName').value.trim(),
-                    email: el('registerEmail').value.trim(),
-                    phone: el('registerPhone').value.trim(),
-                    password: el('registerPassword').value
-                })
+                username: username.includes("@")
+                    ? username.toLowerCase()
+                    : username,
+
+                password
             },
             false
         );
 
-        if (result.status === 201) {
+        saveSession(data);
 
-            el('loginUsername').value =
-                el('registerEmail').value.trim();
+        await loadProfile();
 
-            el('registerForm').reset();
+        const pendingDress =
+            sessionStorage.getItem(PENDING_KEY);
 
-            toast('Account created! Please sign in.');
+        if (
+            pendingDress &&
+            hasRole("CUSTOMER")
+        ) {
+            window.location.replace(
+                "/collection.html"
+            );
 
-        } else {
-
-            toast(result.data.message || 'Registration failed');
+            return;
         }
 
-    } finally {
-        button.disabled = false;
-    }
-};
+        sessionStorage.removeItem(PENDING_KEY);
 
-// ==============================
-// SESSION AND LOGOUT
-// ==============================
-
-function startSession(seconds) {
-
-    clearInterval(sessionTimer);
-
-    deadline = Date.now() + Number(seconds) * 1000;
-
-    function tick() {
-
-        const left = Math.max(
-            0,
-            Math.ceil((deadline - Date.now()) / 1000)
+        window.location.replace(
+            dashboardUrl()
         );
 
-        const minutes = Math.floor(left / 60);
-        const secs = String(left % 60).padStart(2, '0');
+    } catch (error) {
+        clearSession();
 
-        el('sessionTime').textContent =
-            'Session: ' + minutes + ':' + secs;
-
-        if (left === 0) {
-            logout(false);
-            toast('Session expired');
-        }
-    }
-
-    sessionTimer = setInterval(tick, 1000);
-
-    tick();
-}
-
-function logout(showMessage = true) {
-
-    generation++;
-
-    accessToken = null;
-    currentRoles = [];
-    currentUsername = '';
-
-    favorites.clear();
-    compared.clear();
-
-    onlyFav = false;
-    chosen = null;
-    pendingBooking = null;
-
-    clearInterval(sessionTimer);
-
-    el('sessionTime').textContent = '';
-    el('bookings').replaceChildren();
-    el('adminDressList').replaceChildren();
-    el('reviewList').replaceChildren();
-
-    clearDressForm();
-
-    document.querySelectorAll('dialog[open]')
-        .forEach(dialog => dialog.close());
-
-    updateRoleInterface();
-    updateCompare();
-    catalog();
-
-    el('stylistResults').replaceChildren();
-
-    if (showMessage) {
-        toast('See you soon ♡');
+        showError(
+            "loginError",
+            error.message
+        );
+    } finally {
+        setBusy("loginSubmit", false);
     }
 }
 
-el('logoutButton').onclick = () => logout();
 
-function updateRoleInterface() {
+/* =========================================
+   5. REGISTER
+   ========================================= */
 
-    el('authPanel').hidden = !!accessToken;
-    el('dashboard').hidden = !accessToken;
-
-    el('adminPanel').hidden = !hasRole('ADMIN');
-
-    el('dashboardTitle').textContent =
-        hasRole('ADMIN')
-            ? 'Admin Dashboard'
-            : isStaff()
-                ? 'Staff Dashboard'
-                : 'My Rental Dashboard';
-
-    el('userInfo').textContent =
-        currentUsername + ' · '
-        + currentRoles.map(r => r.replace('ROLE_', '')).join(', ');
-}
-
-// ==============================
-// FAVORITES
-// ==============================
-
-async function loadFavorites() {
-
-    const requestGeneration = generation;
-
-    favorites.clear();
-
-    if (hasRole('CUSTOMER')) {
-
-        const result = await api('/api/v1/favorites');
-
-        if (requestGeneration !== generation) return;
-
-        if (result.status === 200) {
-
-            favorites = new Set(
-                result.data.map(Number)
-            );
-        }
-    }
-
-    catalog();
-}
-
-async function toggleFavorite(id) {
-
-    if (!hasRole('CUSTOMER')) {
-
-        toast('Sign in as a customer to save favorites');
-
-        el('studio').scrollIntoView({
-            behavior: 'smooth'
-        });
-
-        return;
-    }
-
-    const exists = favorites.has(id);
-    const requestGeneration = generation;
-
-    const result = await api(
-        `/api/v1/favorites/${id}`,
-        {
-            method: exists ? 'DELETE' : 'POST'
-        }
-    );
-
-    if (requestGeneration !== generation) return;
-
-    if (result.status === 200) {
-
-        if (exists) {
-            favorites.delete(id);
-            toast('Removed from favorites');
-        } else {
-            favorites.add(id);
-            toast('Saved to favorites ♡');
-        }
-
-        catalog();
-
-    } else {
-
-        toast(result.data.message || 'Cannot save favorite');
-    }
-}
-
-el('favoritesButton').onclick = () => {
-
-    if (!hasRole('CUSTOMER')) {
-
-        toast('Please sign in as a customer');
-
-        el('studio').scrollIntoView();
-
-        return;
-    }
-
-    onlyFav = !onlyFav;
-    category = 'All dresses';
-
-    catalog();
-
-    el('collection').scrollIntoView();
-};
-
-// ==============================
-// BOOKING
-// ==============================
-
-function openBooking(id) {
-
-    if (!accessToken) {
-
-        pendingBooking = id;
-
-        toast('Please sign in to reserve a dress');
-
-        el('studio').scrollIntoView();
-
-        return;
-    }
-
-    if (!hasRole('CUSTOMER') && !isStaff()) {
-        toast('Your role cannot create reservations');
-        return;
-    }
-
-    chosen = dresses.find(d => d.id === id);
-
-    if (!chosen) return;
-
-    el('bookingTitle').textContent = chosen.name;
-
-    el('bookingSize').innerHTML =
-        chosen.sizes.map(size => `
-            <option value="${escapeHtml(size)}">
-                ${escapeHtml(size)}
-            </option>
-        `).join('');
-
-    el('pickup').min = today();
-    el('pickup').value = today();
-
-    el('due').min = today();
-    el('due').value = today();
-
-    el('customerEmailBox').hidden = !isStaff();
-    el('customerEmail').required = isStaff();
-    el('customerEmail').value = '';
-
-    el('bookingPrice').textContent =
-        'Catalog price: ' + money(chosen.price);
-
-    el('bookingDialog').showModal();
-}
-
-el('pickup').onchange = () => {
-
-    el('due').min = el('pickup').value;
-
-    if (el('due').value < el('pickup').value) {
-        el('due').value = el('pickup').value;
-    }
-};
-
-el('bookingForm').onsubmit = async event => {
-
+async function register(event) {
     event.preventDefault();
 
-    if (!chosen) return;
+    clearError("registerError");
+    show("registerSuccess", false);
 
-    const button = event.submitter;
-    button.disabled = true;
+    const fullName =
+        value("registerName").trim();
 
-    try {
+    const email =
+        value("registerEmail")
+            .trim()
+            .toLowerCase();
 
-        const result = await api(
-            '/api/v1/customer/bookings',
-            {
-                method: 'POST',
-                body: JSON.stringify({
-                    dressId: chosen.id,
-                    size: el('bookingSize').value,
-                    pickup: el('pickup').value,
-                    due: el('due').value,
-                    customerEmail: isStaff()
-                        ? el('customerEmail').value.trim()
-                        : null
-                })
-            }
+    const phone =
+        value("registerPhone").trim();
+
+    const password =
+        value("registerPassword");
+
+    const confirmPassword =
+        value("confirmPassword");
+
+    if (!fullName || !email || !phone) {
+        showError(
+            "registerError",
+            "Please complete all fields."
         );
-
-        if (result.status === 201) {
-
-            el('bookingDialog').close();
-
-            toast('Your reservation is confirmed ♡');
-
-            await refreshBookings();
-
-            if (hasRole('ADMIN')) {
-                await loadAdmin();
-            }
-
-        } else {
-
-            toast(result.data.message || 'Booking failed');
-        }
-
-    } finally {
-        button.disabled = false;
-    }
-};
-
-// ==============================
-// RENTAL TRACKING
-// ==============================
-
-function timeline(status) {
-
-    const stages = ['BOOKED', 'RENTED', 'RETURNED'];
-    const current = stages.indexOf(status);
-
-    return `
-        <div class="timeline">
-            ${stages.map((stage, i) => `
-                <span class="${
-        i === current
-            ? 'current'
-            : i < current
-                ? 'completed'
-                : ''
-    }">
-                    ${stage}
-                </span>
-            `).join('')}
-        </div>
-    `;
-}
-
-async function refreshBookings() {
-
-    if (!accessToken) return;
-
-    const requestGeneration = generation;
-
-    const result = await api('/api/v1/customer/bookings');
-
-    if (requestGeneration !== generation) return;
-
-    if (result.status !== 200) {
-
-        toast(result.data.message || 'Cannot load reservations');
 
         return;
     }
 
-    el('bookings').innerHTML = result.data.map(b => {
+    if (
+        fullName.length > 100 ||
+        email.length > 100 ||
+        phone.length > 30
+    ) {
+        showError(
+            "registerError",
+            "One of the fields is too long."
+        );
 
-        const status = String(b.status).toUpperCase();
-        const id = escapeHtml(b.id);
-
-        return `
-            <article class="booking-item">
-
-                <h3>${escapeHtml(b.title)}</h3>
-
-                <p>
-                    ${escapeHtml(b.pickup)}
-                    —
-                    ${escapeHtml(b.due)}
-                </p>
-
-                ${isStaff()
-            ? `<p>Customer: ${escapeHtml(b.username)}</p>`
-            : ''}
-
-                ${timeline(status)}
-
-                ${b.return_requested
-            ? '<p>Return requested</p>'
-            : ''}
-
-                ${isStaff() && status === 'BOOKED'
-            ? `<button data-start="${id}">
-                        Start rental
-                       </button>`
-            : ''}
-
-                ${isStaff() && status === 'RENTED'
-            ? `<button data-complete="${id}">
-                        Complete rental
-                       </button>`
-            : ''}
-
-                ${hasRole('CUSTOMER')
-        && status === 'RENTED'
-        && !b.return_requested
-            ? `<button data-return="${id}">
-                        Request return
-                       </button>`
-            : ''}
-
-            </article>
-        `;
-
-    }).join('') || '<p>No reservations yet.</p>';
-}
-
-el('refreshBookings').onclick = refreshBookings;
-
-el('bookings').onclick = async event => {
-
-    const button = event.target.closest('button');
-
-    if (!button) return;
-
-    let path = '';
-
-    if (button.dataset.start) {
-
-        path = '/api/v1/rentals/'
-            + encodeURIComponent(button.dataset.start)
-            + '/start';
+        return;
     }
 
-    if (button.dataset.complete) {
+    if (
+        password.length < 8 ||
+        password.length > 64 ||
+        new TextEncoder().encode(password).length > 72
+    ) {
+        showError(
+            "registerError",
+            "Use a password between 8 and 64 characters, with no more than 72 UTF-8 bytes."
+        );
 
-        path = '/api/v1/rentals/'
-            + encodeURIComponent(button.dataset.complete)
-            + '/complete';
+        return;
     }
 
-    if (button.dataset.return) {
+    if (password !== confirmPassword) {
+        showError(
+            "registerError",
+            "Passwords do not match."
+        );
 
-        path = '/api/v1/customer/bookings/'
-            + encodeURIComponent(button.dataset.return)
-            + '/return';
+        return;
     }
 
-    if (!path) return;
-
-    button.disabled = true;
+    setBusy(
+        "registerSubmit",
+        true,
+        "Creating account..."
+    );
 
     try {
+        await request(
+            API.register,
+            "POST",
+            {
+                email,
+                fullName,
+                phone,
+                password
+            },
+            false
+        );
 
-        const result = await api(path, {
-            method: 'POST'
-        });
+        text(
+            "registerSuccess",
+            "Account created successfully!"
+        );
 
-        if (result.status >= 200 && result.status < 300) {
+        show("registerSuccess", true);
 
-            toast('Reservation updated');
+        $("registerForm").reset();
 
-            await refreshBookings();
+        window.location.replace(
+            "/login.html"
+        );
 
-        } else {
-
-            toast(result.data.message || 'Action failed');
-        }
-
+    } catch (error) {
+        showError(
+            "registerError",
+            error.message
+        );
     } finally {
-        button.disabled = false;
+        setBusy("registerSubmit", false);
     }
-};
+}
 
-// ==============================
-// REVIEWS AND RATING
-// ==============================
 
-async function openReviews(id) {
+/* =========================================
+   6. LOAD DRESSES FROM DATABASE
+   ========================================= */
 
-    const dress = dresses.find(d => d.id === id);
-
-    if (!dress) return;
-
-    reviewDressId = id;
-    selectedRating = 0;
-
-    el('reviewTitle').textContent =
-        dress.name + ' — Reviews';
-
-    el('reviewComment').value = '';
-
-    el('reviewForm').hidden = !hasRole('CUSTOMER');
-
-    document.querySelectorAll('[data-star]')
-        .forEach(button => {
-            button.textContent = '☆';
-        });
-
-    const result = await api(
-        `/api/v1/dresses/${id}/reviews`,
-        {},
+async function fetchDresses() {
+    const data = await request(
+        API.dresses,
+        "GET",
+        null,
         false
     );
 
-    if (result.status !== 200) {
-        toast('Cannot load reviews');
-        return;
+    if (!Array.isArray(data)) {
+        throw new Error(
+            "Invalid dress catalog response."
+        );
     }
 
-    if (reviewDressId !== id) return;
+    dresses = data;
 
-    el('reviewList').innerHTML = result.data.map(r => `
-        <article class="review-item">
+    return dresses;
+}
 
-            <div class="dress-rating">
-                ${stars(r.rating)}
+async function loadCatalog() {
+    show("catalogLoading", true);
+    show("catalogError", false);
+    show("emptyState", false);
+
+    if ($("catalog")) {
+        $("catalog").innerHTML = "";
+    }
+
+    try {
+        await fetchDresses();
+
+        renderCatalog();
+
+    } catch (error) {
+        show("catalogError", true);
+
+        text(
+            "dressCount",
+            "Unable to load dresses"
+        );
+
+        toast(error.message, "error");
+
+    } finally {
+        show("catalogLoading", false);
+    }
+}
+
+
+/* =========================================
+   7. COLLECTION CARDS
+   ========================================= */
+
+function dressCard(dress) {
+    const id = Number(dress.id);
+
+    const sizes = dressSizes(dress)
+        .map(size => `
+            <span>${escapeHtml(size)}</span>
+        `)
+        .join("");
+
+    const admin = hasRole("ADMIN");
+
+    return `
+        <article class="dress-card">
+
+            <a class="dress-image"
+               href="${admin
+        ? "/admin.html"
+        : "/register.html"}"
+               data-book="${id}"
+               aria-label="Select ${escapeHtml(dress.name)}">
+
+                <img
+                    src="${escapeHtml(safeImage(dress.image))}"
+                    alt="${escapeHtml(dress.name)}"
+                    loading="lazy"
+                >
+
+            </a>
+
+            <div class="dress-info">
+
+                <span class="dress-category">
+                    ${escapeHtml(dress.category)}
+                </span>
+
+                <h3>
+                    ${escapeHtml(dress.name)}
+                </h3>
+
+                <div class="dress-sizes">
+                    ${sizes}
+                </div>
+
+                <div class="dress-price">
+
+                    ${money(dress.price)}
+
+                    <small>/ day</small>
+
+                </div>
+
+                <div class="dress-actions">
+
+                    <button
+                        type="button"
+                        class="btn btn-primary"
+                        data-book="${id}">
+
+                        ${admin
+        ? "Manage dress"
+        : "Book now"}
+
+                    </button>
+
+                </div>
+
             </div>
 
-            <p>${escapeHtml(r.comment)}</p>
-
-            ${hasRole('ADMIN')
-        ? `<button class="delete-button"
-                           data-delete-review="${Number(r.id)}">
-                    Delete review
-                   </button>`
-        : ''}
-
         </article>
-    `).join('') || '<p>No reviews yet.</p>';
-
-    if (!el('reviewDialog').open) {
-        el('reviewDialog').showModal();
-    }
+    `;
 }
 
-el('starPicker').onclick = event => {
+function renderCatalog() {
+    const container = $("catalog");
 
-    const button = event.target.closest('[data-star]');
-
-    if (!button) return;
-
-    selectedRating = Number(button.dataset.star);
-
-    document.querySelectorAll('[data-star]')
-        .forEach(item => {
-
-            item.textContent =
-                Number(item.dataset.star) <= selectedRating
-                    ? '★'
-                    : '☆';
-        });
-};
-
-el('reviewForm').onsubmit = async event => {
-
-    event.preventDefault();
-
-    if (!selectedRating) {
-
-        toast('Please select a rating');
-
+    if (!container) {
         return;
     }
 
-    const comment = el('reviewComment').value.trim();
+    const search =
+        normalize(value("search"));
 
-    if (!comment) {
-        toast('Please write your review');
-        return;
-    }
+    const size =
+        value("sizeFilter");
 
-    const button = event.submitter;
-    button.disabled = true;
+    const sort =
+        value("priceSort");
 
-    try {
+    let filtered = dresses.filter(dress => {
+        const matchesSearch =
+            !search ||
+            normalize(dress.name).includes(search);
 
-        const result = await api(
-            `/api/v1/dresses/${reviewDressId}/reviews`,
-            {
-                method: 'POST',
-                body: JSON.stringify({
-                    rating: selectedRating,
-                    comment
-                })
-            }
+        const matchesSize =
+            !size ||
+            dressSizes(dress).includes(size);
+
+        return matchesSearch && matchesSize;
+    });
+
+    if (sort === "asc") {
+        filtered.sort(
+            (a, b) => Number(a.price) - Number(b.price)
         );
-
-        if (result.status === 200) {
-
-            toast('Thank you for your review ♡');
-
-            await loadDresses();
-            await openReviews(reviewDressId);
-
-        } else {
-
-            toast(result.data.message || 'Cannot save review');
-        }
-
-    } finally {
-        button.disabled = false;
     }
-};
 
-el('reviewList').onclick = async event => {
+    if (sort === "desc") {
+        filtered.sort(
+            (a, b) => Number(b.price) - Number(a.price)
+        );
+    }
 
-    const button = event.target.closest('[data-delete-review]');
-
-    if (!button) return;
-
-    if (!confirm('Delete this review?')) return;
-
-    const result = await api(
-        `/api/v1/admin/reviews/${button.dataset.deleteReview}`,
-        {
-            method: 'DELETE'
-        }
+    text(
+        "dressCount",
+        `${filtered.length} dresses`
     );
 
-    if (result.status === 200) {
+    show(
+        "emptyState",
+        filtered.length === 0
+    );
 
-        await loadDresses();
-        await openReviews(reviewDressId);
-        await loadAdmin();
+    container.innerHTML = filtered
+        .map(dressCard)
+        .join("");
+}
 
-        toast('Review deleted');
+function resetFilters() {
+    setValue("search", "");
+    setValue("sizeFilter", "");
+    setValue("priceSort", "");
 
+    renderCatalog();
+}
+
+
+/* =========================================
+   8. SELECT DRESS
+   ========================================= */
+
+function selectDress(id) {
+    const dress = dresses.find(
+        item => Number(item.id) === Number(id)
+    );
+
+    if (!dress) {
+        toast("Dress not found.", "error");
+        return;
+    }
+
+    // Guest must register first.
+
+    if (!currentUser) {
+        sessionStorage.setItem(
+            PENDING_KEY,
+            String(id)
+        );
+
+        window.location.href =
+            "/register.html";
+
+        return;
+    }
+
+    // Admin manages the catalog only.
+
+    if (hasRole("ADMIN")) {
+        window.location.href =
+            "/admin.html";
+
+        return;
+    }
+
+    // Customer or Staff can book.
+
+    if (
+        hasRole("CUSTOMER") ||
+        hasRole("STAFF")
+    ) {
+        openBooking(dress);
+    }
+}
+
+function restorePendingDress() {
+    const pending =
+        sessionStorage.getItem(PENDING_KEY);
+
+    if (!pending || !hasRole("CUSTOMER")) {
+        return;
+    }
+
+    sessionStorage.removeItem(PENDING_KEY);
+
+    const dress = dresses.find(
+        item =>
+            Number(item.id) === Number(pending)
+    );
+
+    if (dress) {
+        openBooking(dress);
     } else {
-
-        toast('Cannot delete review');
+        toast(
+            "The selected dress is no longer available.",
+            "error"
+        );
     }
-};
-
-// ==============================
-// ADMIN DASHBOARD
-// ==============================
-
-async function loadAdmin() {
-
-    if (!hasRole('ADMIN')) return;
-
-    const requestGeneration = generation;
-
-    const result = await api('/api/v1/admin/statistics');
-
-    if (requestGeneration !== generation) return;
-
-    if (result.status === 200) {
-
-        el('statDresses').textContent =
-            result.data.dresses;
-
-        el('statBookings').textContent =
-            result.data.bookings;
-
-        el('statReviews').textContent =
-            result.data.reviews;
-
-        el('statRating').textContent =
-            Number(result.data.average_rating).toFixed(1);
-    }
-
-    el('adminDressList').innerHTML = dresses.map(d => `
-        <div class="admin-dress-row">
-
-            <img src="${escapeHtml(d.image)}"
-                 alt="${escapeHtml(d.name)}">
-
-            <strong>
-                ${escapeHtml(d.name)} — ${money(d.price)}
-            </strong>
-
-            <button data-edit-dress="${d.id}">
-                Edit
-            </button>
-
-            <button class="delete-button"
-                    data-delete-dress="${d.id}">
-                Delete
-            </button>
-
-        </div>
-    `).join('');
 }
 
-function clearDressForm() {
 
-    el('dressForm').reset();
+/* =========================================
+   9. BOOKING WINDOW
+   ========================================= */
 
-    el('editDressId').value = '';
+function openBooking(dress) {
+    selectedDress = dress;
 
-    el('dressFormTitle').textContent = 'Add new dress';
+    clearError("bookingError");
+
+    $("bookingForm")?.reset();
+
+    text("bookingTitle", dress.name);
+
+    text(
+        "bookingDressPrice",
+        money(dress.price) + " / day"
+    );
+
+    if ($("bookingImage")) {
+        $("bookingImage").src =
+            safeImage(dress.image);
+
+        $("bookingImage").alt =
+            dress.name;
+    }
+
+    const sizeSelect = $("bookingSize");
+
+    if (sizeSelect) {
+        sizeSelect.innerHTML = `
+            <option value="">
+                Select size
+            </option>
+        `;
+
+        dressSizes(dress).forEach(size => {
+            const option =
+                document.createElement("option");
+
+            option.value = size;
+            option.textContent = size;
+
+            sizeSelect.appendChild(option);
+        });
+    }
+
+    const date = today();
+
+    if ($("pickup")) {
+        $("pickup").min = date;
+        $("pickup").value = date;
+    }
+
+    if ($("due")) {
+        $("due").min = date;
+        $("due").value = date;
+    }
+
+    const staff = hasRole("STAFF");
+
+    show("customerEmailBox", staff);
+
+    if ($("customerEmail")) {
+        $("customerEmail").required = staff;
+        $("customerEmail").value = "";
+    }
+
+    updateBookingPrice();
+
+    openDialog("bookingDialog");
 }
 
-el('cancelEdit').onclick = clearDressForm;
+function updateBookingPrice() {
+    if (!selectedDress) {
+        return;
+    }
 
-el('dressForm').onsubmit = async event => {
+    const pickup = value("pickup");
 
+    if ($("due")) {
+        $("due").min = pickup || today();
+
+        if (
+            pickup &&
+            value("due") < pickup
+        ) {
+            setValue("due", pickup);
+        }
+    }
+
+    const days = rentalDays(
+        value("pickup"),
+        value("due")
+    );
+
+    const total =
+        days * Number(selectedDress.price);
+
+    text(
+        "bookingDuration",
+        `${days} ${days === 1 ? "day" : "days"}`
+    );
+
+    text(
+        "bookingPrice",
+        money(total)
+    );
+}
+
+
+/* =========================================
+   10. CREATE RESERVATION
+   ========================================= */
+
+async function createBooking(event) {
     event.preventDefault();
 
-    const id = el('editDressId').value;
+    clearError("bookingError");
 
-    const dress = {
-        name: el('dressName').value.trim(),
-        category: el('dressCategory').value,
-        color: el('dressColor').value.trim(),
-        price: Number(el('dressPrice').value),
-        sizes: el('dressSizes').value
-            .trim()
-            .toUpperCase()
-            .replace(/\s+/g, ' '),
-        image: el('dressImage').value.trim(),
-        description: el('dressDescription').value.trim()
+    if (
+        !currentUser ||
+        !selectedDress ||
+        (
+            !hasRole("CUSTOMER") &&
+            !hasRole("STAFF")
+        )
+    ) {
+        showError(
+            "bookingError",
+            "Please sign in first."
+        );
+
+        return;
+    }
+
+    const size = value("bookingSize");
+    const pickup = value("pickup");
+    const due = value("due");
+
+    if (
+        !size ||
+        !dressSizes(selectedDress).includes(size)
+    ) {
+        showError(
+            "bookingError",
+            "Select an available size."
+        );
+
+        return;
+    }
+
+    if (
+        !pickup ||
+        !due ||
+        pickup < today() ||
+        due < pickup
+    ) {
+        showError(
+            "bookingError",
+            "Select valid rental dates."
+        );
+
+        return;
+    }
+
+    const body = {
+        dressId: Number(selectedDress.id),
+        size,
+        pickup,
+        due
     };
 
-    const button = event.submitter;
-    button.disabled = true;
+    if (hasRole("STAFF")) {
+        const customerEmail =
+            value("customerEmail")
+                .trim()
+                .toLowerCase();
+
+        if (!customerEmail) {
+            showError(
+                "bookingError",
+                "Enter the customer's email."
+            );
+
+            return;
+        }
+
+        body.customerEmail = customerEmail;
+    }
+
+    setBusy(
+        "bookingSubmit",
+        true,
+        "Confirming..."
+    );
 
     try {
-
-        const result = await api(
-            id
-                ? `/api/v1/admin/dresses/${id}`
-                : '/api/v1/admin/dresses',
-            {
-                method: id ? 'PUT' : 'POST',
-                body: JSON.stringify(dress)
-            }
+        await request(
+            API.bookings,
+            "POST",
+            body
         );
 
-        if (result.status === 200 || result.status === 201) {
+        closeDialog("bookingDialog");
 
-            toast(id ? 'Dress updated ♡' : 'New dress added ♡');
+        selectedDress = null;
 
-            clearDressForm();
+        const link = $("successAccountLink");
 
-            await loadDresses();
-            await loadAdmin();
-
-        } else {
-
-            toast(result.data.message || 'Cannot save dress');
+        if (link) {
+            link.href = dashboardUrl();
         }
+
+        openDialog("successDialog");
+
+    } catch (error) {
+        showError(
+            "bookingError",
+            error.message
+        );
+    } finally {
+        setBusy("bookingSubmit", false);
+    }
+}
+
+
+/* =========================================
+   11. RESERVATION DATA
+   ========================================= */
+
+function bookingId(booking) {
+    return String(
+        booking.id ??
+        booking.rental_id ??
+        booking.rentalId ??
+        ""
+    );
+}
+
+function bookingDressName(booking) {
+    return booking.dress_name ||
+        booking.dressName ||
+        String(booking.title || "Dress")
+            .split("|")[0]
+            .trim();
+}
+
+function bookingSize(booking) {
+    return booking.size ||
+        String(booking.title || "")
+            .split("|")[1]
+            ?.trim() ||
+        "—";
+}
+
+function bookingCustomer(booking) {
+    return booking.username ||
+        booking.customerEmail ||
+        booking.customer_email ||
+        "—";
+}
+
+function bookingStatus(booking) {
+    return String(
+        booking.status || ""
+    ).toUpperCase();
+}
+
+function returnRequested(booking) {
+    const requested =
+        booking.return_requested ??
+        booking.returnRequested;
+
+    return requested === true ||
+        requested === "true";
+}
+
+function displayStatus(booking) {
+    const status = bookingStatus(booking);
+
+    if (
+        status === "RENTED" &&
+        returnRequested(booking)
+    ) {
+        return "RETURN_REQUESTED";
+    }
+
+    return status;
+}
+
+function statusBadge(booking) {
+    const status = displayStatus(booking);
+
+    const labels = {
+        BOOKED: "Booked",
+        RENTED: "Rented",
+        RETURNED: "Returned",
+        RETURN_REQUESTED: "Return requested"
+    };
+
+    const classes = {
+        BOOKED: "status-booked",
+        RENTED: "status-rented",
+        RETURNED: "status-returned",
+        RETURN_REQUESTED:
+            "status-return-requested"
+    };
+
+    return `
+        <span class="status ${classes[status] || ""}">
+            ${escapeHtml(labels[status] || status)}
+        </span>
+    `;
+}
+
+function findBookingDress(booking) {
+    const id =
+        booking.dress_id ??
+        booking.dressId;
+
+    if (id !== undefined) {
+        const found = dresses.find(
+            dress =>
+                Number(dress.id) === Number(id)
+        );
+
+        if (found) {
+            return found;
+        }
+    }
+
+    return dresses.find(
+        dress =>
+            normalize(dress.name) ===
+            normalize(bookingDressName(booking))
+    );
+}
+
+function bookingImage(booking) {
+    const dress = findBookingDress(booking);
+
+    const path =
+        booking.dress_image ||
+        booking.dressImage ||
+        dress?.image;
+
+    if (!path) {
+        return "";
+    }
+
+    return safeImage(path);
+}
+
+
+/* =========================================
+   12. LOAD RESERVATIONS
+   ========================================= */
+
+async function loadBookings() {
+    show("bookingsLoading", true);
+    show("bookingsEmpty", false);
+    show("bookingsError", false);
+    show("bookingsTable", false);
+
+    if ($("bookings")) {
+        $("bookings").innerHTML = "";
+    }
+
+    try {
+        const data = await request(
+            API.bookings
+        );
+
+        if (!Array.isArray(data)) {
+            throw new Error(
+                "Invalid reservations response."
+            );
+        }
+
+        bookings = data;
+
+        if (PAGE === "customer") {
+            renderCustomerBookings();
+        }
+
+        if (PAGE === "staff") {
+            renderStaffBookings();
+        }
+
+    } catch (error) {
+        show("bookingsError", true);
+
+        text(
+            "bookingCount",
+            "Unable to load reservations"
+        );
+
+        toast(error.message, "error");
 
     } finally {
-        button.disabled = false;
+        show("bookingsLoading", false);
     }
-};
+}
 
-el('adminDressList').onclick = async event => {
 
-    const button = event.target.closest('button');
+/* =========================================
+   13. CUSTOMER DASHBOARD
+   ========================================= */
 
-    if (!button) return;
+function customerBookingCard(booking) {
+    const id =
+        escapeHtml(bookingId(booking));
 
-    if (button.dataset.editDress) {
+    const name =
+        bookingDressName(booking);
 
-        const dress = dresses.find(
-            d => d.id === Number(button.dataset.editDress)
+    const image =
+        bookingImage(booking);
+
+    const status =
+        bookingStatus(booking);
+
+    let action = "";
+
+    if (
+        status === "RENTED" &&
+        !returnRequested(booking)
+    ) {
+        action = `
+            <button
+                type="button"
+                class="btn btn-primary btn-small"
+                data-return="${id}">
+
+                Request return
+
+            </button>
+        `;
+    }
+
+    if (
+        status === "RENTED" &&
+        returnRequested(booking)
+    ) {
+        action = `
+            <small>
+                Waiting for staff confirmation
+            </small>
+        `;
+    }
+
+    return `
+        <article class="reservation-card">
+
+            ${image ? `
+                <img
+                    src="${escapeHtml(image)}"
+                    alt="${escapeHtml(name)}"
+                    loading="lazy"
+                >
+            ` : ""}
+
+            <div class="reservation-info">
+
+                <h3>
+                    ${escapeHtml(name)}
+                </h3>
+
+                <p>
+                    Size:
+                    ${escapeHtml(bookingSize(booking))}
+                </p>
+
+                <p>
+                    Pickup:
+                    ${escapeHtml(formatDate(booking.pickup))}
+                </p>
+
+                <p>
+                    Return:
+                    ${escapeHtml(formatDate(booking.due))}
+                </p>
+
+            </div>
+
+            <div class="reservation-actions">
+
+                ${statusBadge(booking)}
+
+                ${action}
+
+            </div>
+
+        </article>
+    `;
+}
+
+function renderCustomerBookings() {
+    const container = $("bookings");
+
+    if (!container) {
+        return;
+    }
+
+    container.innerHTML = bookings
+        .map(customerBookingCard)
+        .join("");
+
+    show(
+        "bookingsEmpty",
+        bookings.length === 0
+    );
+}
+
+
+/* =========================================
+   14. CUSTOMER RETURN REQUEST
+   ========================================= */
+
+function openReturn(id) {
+    selectedBooking = bookings.find(
+        booking =>
+            bookingId(booking) === String(id)
+    );
+
+    if (
+        !selectedBooking ||
+        bookingStatus(selectedBooking) !== "RENTED" ||
+        returnRequested(selectedBooking)
+    ) {
+        toast(
+            "This rental cannot be returned.",
+            "error"
         );
 
-        if (!dress) return;
-
-        el('editDressId').value = dress.id;
-        el('dressName').value = dress.name;
-        el('dressCategory').value = dress.category;
-        el('dressColor').value = dress.color;
-        el('dressPrice').value = dress.price;
-        el('dressSizes').value = dress.sizes.join(' ');
-        el('dressImage').value = dress.image;
-        el('dressDescription').value = dress.description || '';
-
-        el('dressFormTitle').textContent = 'Edit dress';
-
-        el('dressForm').scrollIntoView({
-            behavior: 'smooth'
-        });
+        return;
     }
 
-    if (button.dataset.deleteDress) {
+    clearError("returnError");
 
-        if (!confirm('Remove this dress from the collection?')) {
-            return;
-        }
+    text(
+        "returnDressName",
+        bookingDressName(selectedBooking)
+    );
 
-        const id = Number(button.dataset.deleteDress);
+    openDialog("returnDialog");
+}
 
-        const result = await api(
-            `/api/v1/admin/dresses/${id}`,
-            {
-                method: 'DELETE'
-            }
+async function confirmReturn() {
+    if (
+        !selectedBooking ||
+        !hasRole("CUSTOMER")
+    ) {
+        return;
+    }
+
+    clearError("returnError");
+
+    setBusy(
+        "confirmReturn",
+        true,
+        "Sending..."
+    );
+
+    try {
+        const id = encodeURIComponent(
+            bookingId(selectedBooking)
         );
 
-        if (result.status === 200) {
+        await request(
+            `${API.bookings}/${id}/return`,
+            "POST"
+        );
 
-            compared.delete(id);
+        closeDialog("returnDialog");
 
-            updateCompare();
+        selectedBooking = null;
 
-            await loadDresses();
-            await loadAdmin();
+        toast("Return request sent.");
 
-            toast('Dress removed');
+        await loadBookings();
 
-        } else {
-
-            toast(result.data.message || 'Cannot remove dress');
-        }
+    } catch (error) {
+        showError(
+            "returnError",
+            error.message
+        );
+    } finally {
+        setBusy("confirmReturn", false);
     }
-};
+}
 
-// ==============================
-// PERSONAL STYLIST
-// ==============================
 
-el('stylistForm').onsubmit = event => {
+/* =========================================
+   15. STAFF DASHBOARD
+   ========================================= */
 
+function staffBookingRow(booking) {
+    const id =
+        escapeHtml(bookingId(booking));
+
+    const status =
+        bookingStatus(booking);
+
+    let action = "—";
+
+    if (status === "BOOKED") {
+        action = `
+            <button
+                type="button"
+                class="btn btn-primary btn-small"
+                data-start="${id}">
+
+                Start rental
+
+            </button>
+        `;
+    }
+
+    if (status === "RENTED") {
+        action = `
+            <button
+                type="button"
+                class="btn btn-primary btn-small"
+                data-complete="${id}">
+
+                Complete rental
+
+            </button>
+        `;
+    }
+
+    return `
+        <tr>
+
+            <td>
+                ${escapeHtml(bookingCustomer(booking))}
+            </td>
+
+            <td>
+                <strong>
+                    ${escapeHtml(bookingDressName(booking))}
+                </strong>
+            </td>
+
+            <td>
+                ${escapeHtml(bookingSize(booking))}
+            </td>
+
+            <td>
+                ${escapeHtml(formatDate(booking.pickup))}
+            </td>
+
+            <td>
+                ${escapeHtml(formatDate(booking.due))}
+            </td>
+
+            <td>
+                ${statusBadge(booking)}
+            </td>
+
+            <td>
+                ${action}
+            </td>
+
+        </tr>
+    `;
+}
+
+function renderStaffBookings() {
+    const container = $("bookings");
+
+    if (!container) {
+        return;
+    }
+
+    const search =
+        normalize(value("bookingSearch"));
+
+    const status =
+        value("statusFilter");
+
+    const filtered = bookings.filter(booking => {
+        const matchesSearch =
+            !search ||
+            normalize(
+                bookingCustomer(booking)
+            ).includes(search) ||
+            normalize(
+                bookingDressName(booking)
+            ).includes(search);
+
+        const matchesStatus =
+            !status ||
+            displayStatus(booking) === status;
+
+        return matchesSearch && matchesStatus;
+    });
+
+    container.innerHTML = filtered
+        .map(staffBookingRow)
+        .join("");
+
+    text(
+        "bookingCount",
+        `${filtered.length} reservations`
+    );
+
+    show(
+        "bookingsTable",
+        filtered.length > 0
+    );
+
+    show(
+        "bookingsEmpty",
+        filtered.length === 0
+    );
+}
+
+
+/* =========================================
+   16. STAFF START RENTAL
+   ========================================= */
+
+function openStartRental(id) {
+    selectedBooking = bookings.find(
+        booking =>
+            bookingId(booking) === String(id)
+    );
+
+    if (
+        !selectedBooking ||
+        bookingStatus(selectedBooking) !== "BOOKED"
+    ) {
+        toast(
+            "Only booked rentals can be started.",
+            "error"
+        );
+
+        return;
+    }
+
+    clearError("startRentalError");
+
+    text(
+        "startCustomerName",
+        bookingCustomer(selectedBooking)
+    );
+
+    text(
+        "startDressName",
+        bookingDressName(selectedBooking)
+    );
+
+    text(
+        "startDressSize",
+        bookingSize(selectedBooking)
+    );
+
+    openDialog("startRentalDialog");
+}
+
+async function confirmStartRental() {
+    if (
+        !selectedBooking ||
+        !hasRole("STAFF")
+    ) {
+        return;
+    }
+
+    clearError("startRentalError");
+
+    setBusy(
+        "confirmStartRental",
+        true,
+        "Starting..."
+    );
+
+    try {
+        const id = encodeURIComponent(
+            bookingId(selectedBooking)
+        );
+
+        await request(
+            `${API.rentals}/${id}/start`,
+            "POST"
+        );
+
+        closeDialog("startRentalDialog");
+
+        selectedBooking = null;
+
+        toast("Rental started successfully.");
+
+        await loadBookings();
+
+    } catch (error) {
+        showError(
+            "startRentalError",
+            error.message
+        );
+    } finally {
+        setBusy(
+            "confirmStartRental",
+            false
+        );
+    }
+}
+
+
+/* =========================================
+   17. STAFF COMPLETE RENTAL
+   ========================================= */
+
+function openCompleteRental(id) {
+    selectedBooking = bookings.find(
+        booking =>
+            bookingId(booking) === String(id)
+    );
+
+    if (
+        !selectedBooking ||
+        bookingStatus(selectedBooking) !== "RENTED"
+    ) {
+        toast(
+            "Only active rentals can be completed.",
+            "error"
+        );
+
+        return;
+    }
+
+    clearError("completeRentalError");
+
+    text(
+        "completeCustomerName",
+        bookingCustomer(selectedBooking)
+    );
+
+    text(
+        "completeDressName",
+        bookingDressName(selectedBooking)
+    );
+
+    text(
+        "completeDressSize",
+        bookingSize(selectedBooking)
+    );
+
+    openDialog("completeRentalDialog");
+}
+
+async function confirmCompleteRental() {
+    if (
+        !selectedBooking ||
+        !hasRole("STAFF")
+    ) {
+        return;
+    }
+
+    clearError("completeRentalError");
+
+    setBusy(
+        "confirmCompleteRental",
+        true,
+        "Completing..."
+    );
+
+    try {
+        const id = encodeURIComponent(
+            bookingId(selectedBooking)
+        );
+
+        await request(
+            `${API.rentals}/${id}/complete`,
+            "POST"
+        );
+
+        closeDialog("completeRentalDialog");
+
+        selectedBooking = null;
+
+        toast("Dress returned successfully.");
+
+        await loadBookings();
+
+    } catch (error) {
+        showError(
+            "completeRentalError",
+            error.message
+        );
+    } finally {
+        setBusy(
+            "confirmCompleteRental",
+            false
+        );
+    }
+}
+
+
+/* =========================================
+   18. ADMIN DASHBOARD
+   ========================================= */
+
+async function loadAdminDresses() {
+    show("adminLoading", true);
+    show("adminError", false);
+    show("adminEmpty", false);
+    show("adminTable", false);
+
+    try {
+        await fetchDresses();
+
+        renderAdminDresses();
+
+    } catch (error) {
+        show("adminError", true);
+
+        text(
+            "adminDressCount",
+            "Unable to load dresses"
+        );
+
+        toast(error.message, "error");
+
+    } finally {
+        show("adminLoading", false);
+    }
+}
+
+function adminDressRow(dress) {
+    const id = Number(dress.id);
+
+    return `
+        <tr>
+
+            <td>
+
+                <img
+                    src="${escapeHtml(safeImage(dress.image))}"
+                    alt="${escapeHtml(dress.name)}"
+                    class="dress-thumbnail"
+                    loading="lazy"
+                >
+
+            </td>
+
+            <td>
+                <strong>
+                    ${escapeHtml(dress.name)}
+                </strong>
+            </td>
+
+            <td>
+                ${escapeHtml(dress.category)}
+            </td>
+
+            <td>
+                ${escapeHtml(dress.color)}
+            </td>
+
+            <td>
+                ${escapeHtml(dressSizes(dress).join(" "))}
+            </td>
+
+            <td>
+                ${money(dress.price)}
+            </td>
+
+            <td>
+
+                <div class="table-actions">
+
+                    <button
+                        type="button"
+                        class="edit-button"
+                        data-edit="${id}">
+
+                        Edit
+
+                    </button>
+
+                    <button
+                        type="button"
+                        class="delete-button"
+                        data-delete="${id}">
+
+                        Delete
+
+                    </button>
+
+                </div>
+
+            </td>
+
+        </tr>
+    `;
+}
+
+function renderAdminDresses() {
+    const container = $("adminDressList");
+
+    if (!container) {
+        return;
+    }
+
+    const search =
+        normalize(value("adminSearch"));
+
+    const filtered = dresses.filter(dress =>
+        !search ||
+        normalize(dress.name).includes(search)
+    );
+
+    container.innerHTML = filtered
+        .map(adminDressRow)
+        .join("");
+
+    text(
+        "adminDressCount",
+        `${filtered.length} dresses`
+    );
+
+    show(
+        "adminTable",
+        filtered.length > 0
+    );
+
+    show(
+        "adminEmpty",
+        filtered.length === 0
+    );
+}
+
+
+/* =========================================
+   19. ADMIN ADD DRESS
+   ========================================= */
+
+function openAddDress() {
+    if (!hasRole("ADMIN")) {
+        return;
+    }
+
+    $("dressForm")?.reset();
+
+    setValue("editDressId", "");
+
+    text(
+        "dressFormTitle",
+        "Add new dress"
+    );
+
+    clearError("dressFormError");
+
+    updateImagePreview();
+
+    openDialog("dressDialog");
+}
+
+
+/* =========================================
+   20. ADMIN EDIT DRESS
+   ========================================= */
+
+function openEditDress(id) {
+    if (!hasRole("ADMIN")) {
+        return;
+    }
+
+    const dress = dresses.find(
+        item =>
+            Number(item.id) === Number(id)
+    );
+
+    if (!dress) {
+        toast("Dress not found.", "error");
+        return;
+    }
+
+    clearError("dressFormError");
+
+    text(
+        "dressFormTitle",
+        "Edit dress"
+    );
+
+    setValue("editDressId", dress.id);
+    setValue("dressName", dress.name);
+    setValue("dressCategory", dress.category);
+    setValue("dressColor", dress.color);
+    setValue("dressPrice", dress.price);
+
+    setValue(
+        "dressSizes",
+        dressSizes(dress).join(" ")
+    );
+
+    setValue("dressImage", dress.image);
+
+    setValue(
+        "dressDescription",
+        dress.description
+    );
+
+    updateImagePreview();
+
+    openDialog("dressDialog");
+}
+
+function updateImagePreview() {
+    const path =
+        value("dressImage").trim();
+
+    const preview =
+        $("dressImagePreview");
+
+    if (!preview) {
+        return;
+    }
+
+    const valid =
+        /^\/images\/[a-zA-Z0-9._-]+$/.test(path);
+
+    if (!valid) {
+        preview.removeAttribute("src");
+
+        show("dressImagePreview", false);
+        show("dressImagePlaceholder", true);
+
+        return;
+    }
+
+    preview.src = path;
+
+    show("dressImagePreview", true);
+    show("dressImagePlaceholder", false);
+}
+
+
+/* =========================================
+   21. ADMIN SAVE DRESS
+   ========================================= */
+
+async function saveDress(event) {
     event.preventDefault();
 
-    const occasion = el('stylistCategory').value;
-    const size = el('stylistSize').value;
-    const budget = Number(el('stylistBudget').value);
+    if (!hasRole("ADMIN")) {
+        return;
+    }
 
-    const matches = dresses.filter(d =>
+    clearError("dressFormError");
 
-        d.category === occasion
+    const id =
+        value("editDressId");
 
-        && d.sizes.includes(size)
+    const sizes = [
+        ...new Set(
+            value("dressSizes")
+                .trim()
+                .toUpperCase()
+                .split(/[\s,]+/)
+                .filter(Boolean)
+        )
+    ];
 
-        && d.price <= budget
+    const allowedSizes = [
+        "XS", "S", "M", "L", "XL"
+    ];
 
-    ).sort((a, b) =>
-        b.rating - a.rating || a.price - b.price
+    const body = {
+        name: value("dressName").trim(),
+
+        category:
+            value("dressCategory").trim(),
+
+        color:
+            value("dressColor").trim(),
+
+        price:
+            Number(value("dressPrice")),
+
+        sizes:
+            sizes.join(" "),
+
+        image:
+            value("dressImage").trim(),
+
+        description:
+            value("dressDescription").trim()
+    };
+
+    if (
+        !body.name ||
+        !body.category ||
+        !body.color
+    ) {
+        showError(
+            "dressFormError",
+            "Complete all dress information."
+        );
+
+        return;
+    }
+
+    if (
+        body.name.length > 150 ||
+        body.category.length > 50 ||
+        body.color.length > 50 ||
+        body.description.length > 2000
+    ) {
+        showError(
+            "dressFormError",
+            "One of the fields is too long."
+        );
+
+        return;
+    }
+
+    if (
+        !Number.isInteger(body.price) ||
+        body.price <= 0 ||
+        body.price > 2147483647
+    ) {
+        showError(
+            "dressFormError",
+            "Enter a valid positive price."
+        );
+
+        return;
+    }
+
+    if (
+        sizes.length === 0 ||
+        sizes.some(
+            size => !allowedSizes.includes(size)
+        )
+    ) {
+        showError(
+            "dressFormError",
+            "Available sizes: XS S M L XL."
+        );
+
+        return;
+    }
+
+    if (
+        !/^\/images\/[a-zA-Z0-9._-]+$/
+            .test(body.image)
+    ) {
+        showError(
+            "dressFormError",
+            "Use a local image path, for example /images/dress-16.jpg."
+        );
+
+        return;
+    }
+
+    setBusy(
+        "saveDressButton",
+        true,
+        "Saving..."
     );
 
-    el('stylistResults').innerHTML =
-        matches.slice(0, 3).map(dressCard).join('')
-        || '<p>No matching dresses. Try another budget or size.</p>';
+    try {
+        if (id) {
+            await request(
+                `${API.adminDresses}/${encodeURIComponent(id)}`,
+                "PUT",
+                body
+            );
 
-    toast(
-        matches.length
-            ? 'Your personal selection is ready ♡'
-            : 'Try different preferences'
-    );
-};
+            toast("Dress updated successfully.");
 
-// ==============================
-// COMPARE DRESSES
-// ==============================
+        } else {
+            await request(
+                API.adminDresses,
+                "POST",
+                body
+            );
 
-function updateCompare() {
-
-    el('compareCount').textContent = compared.size;
-
-    el('compareButton').hidden = compared.size === 0;
-}
-
-function toggleCompare(id) {
-
-    if (compared.has(id)) {
-
-        compared.delete(id);
-
-    } else {
-
-        if (compared.size >= 2) {
-
-            toast('You can compare only two dresses');
-
-            return;
+            toast("New dress added successfully.");
         }
 
-        compared.add(id);
+        closeDialog("dressDialog");
+
+        await loadAdminDresses();
+
+    } catch (error) {
+        showError(
+            "dressFormError",
+            error.message
+        );
+    } finally {
+        setBusy("saveDressButton", false);
     }
-
-    updateCompare();
-    catalog();
-
-    document.querySelectorAll('[data-compare]')
-        .forEach(button => {
-
-            button.textContent =
-                compared.has(Number(button.dataset.compare))
-                    ? '✓ Selected'
-                    : '+ Compare dress';
-        });
 }
 
-el('compareButton').onclick = () => {
 
-    if (compared.size !== 2) {
+/* =========================================
+   22. ADMIN DELETE DRESS
+   ========================================= */
 
-        toast('Please select two dresses');
-
+function openDeleteDress(id) {
+    if (!hasRole("ADMIN")) {
         return;
     }
 
-    const selected = dresses.filter(
-        d => compared.has(d.id)
+    selectedDeleteDress = dresses.find(
+        dress =>
+            Number(dress.id) === Number(id)
     );
 
-    if (selected.length !== 2) {
+    if (!selectedDeleteDress) {
+        toast("Dress not found.", "error");
+        return;
+    }
 
-        toast('One of these dresses is no longer available');
+    clearError("deleteDressError");
 
-        compared.clear();
-        updateCompare();
-        catalog();
+    text(
+        "deleteDressName",
+        selectedDeleteDress.name
+    );
+
+    if ($("deleteDressImage")) {
+        $("deleteDressImage").src =
+            safeImage(selectedDeleteDress.image);
+
+        show("deleteDressImage", true);
+    }
+
+    openDialog("deleteDressDialog");
+}
+
+async function confirmDeleteDress() {
+    if (
+        !hasRole("ADMIN") ||
+        !selectedDeleteDress
+    ) {
+        return;
+    }
+
+    clearError("deleteDressError");
+
+    setBusy(
+        "confirmDeleteDress",
+        true,
+        "Removing..."
+    );
+
+    try {
+        const id = encodeURIComponent(
+            selectedDeleteDress.id
+        );
+
+        await request(
+            `${API.adminDresses}/${id}`,
+            "DELETE"
+        );
+
+        closeDialog("deleteDressDialog");
+
+        selectedDeleteDress = null;
+
+        toast("Dress removed from collection.");
+
+        await loadAdminDresses();
+
+    } catch (error) {
+        showError(
+            "deleteDressError",
+            error.message
+        );
+    } finally {
+        setBusy(
+            "confirmDeleteDress",
+            false
+        );
+    }
+}
+
+
+/* =========================================
+   23. PASSWORD VISIBILITY
+   ========================================= */
+
+function togglePassword(button) {
+    const input = $(
+        button.dataset.togglePassword
+    );
+
+    if (!input) {
+        return;
+    }
+
+    const visible =
+        input.type === "password";
+
+    input.type = visible
+        ? "text"
+        : "password";
+
+    button.setAttribute(
+        "aria-pressed",
+        String(visible)
+    );
+
+    button.setAttribute(
+        "aria-label",
+        visible
+            ? "Hide password"
+            : "Show password"
+    );
+}
+
+
+/* =========================================
+   24. CLICK EVENTS
+   ========================================= */
+
+document.addEventListener("click", event => {
+
+    const close = event.target.closest(
+        "[data-close]"
+    );
+
+    if (close) {
+        closeDialog(
+            close.dataset.close
+        );
 
         return;
     }
 
-    el('compareResults').innerHTML = `
-        <div class="compare-grid">
+    const passwordButton =
+        event.target.closest(
+            "[data-toggle-password]"
+        );
 
-            ${selected.map(d => `
-                <article>
-
-                    <img src="${escapeHtml(d.image)}"
-                         alt="${escapeHtml(d.name)}">
-
-                    <h3>${escapeHtml(d.name)}</h3>
-
-                    <p>${money(d.price)}</p>
-
-                    <p>Color: ${escapeHtml(d.color)}</p>
-
-                    <p>Sizes: ${escapeHtml(d.sizes.join(', '))}</p>
-
-                    <p>${escapeHtml(d.category)}</p>
-
-                    <div class="dress-rating">
-                        ${stars(d.rating)}
-                    </div>
-
-                </article>
-            `).join('')}
-
-        </div>
-    `;
-
-    el('compareDialog').showModal();
-};
-
-// ==============================
-// GLOBAL BUTTON HANDLERS
-// ==============================
-
-document.addEventListener('click', event => {
-
-    const button = event.target.closest('button');
-
-    if (!button) return;
-
-    if (button.dataset.book) {
-        openBooking(Number(button.dataset.book));
+    if (passwordButton) {
+        togglePassword(passwordButton);
+        return;
     }
 
-    if (button.dataset.fav) {
-        toggleFavorite(Number(button.dataset.fav));
+    const bookButton =
+        event.target.closest("[data-book]");
+
+    if (bookButton && PAGE === "collection") {
+        event.preventDefault();
+
+        selectDress(
+            bookButton.dataset.book
+        );
+
+        return;
     }
 
-    if (button.dataset.review) {
-        openReviews(Number(button.dataset.review));
+    const returnButton =
+        event.target.closest("[data-return]");
+
+    if (
+        returnButton &&
+        PAGE === "customer" &&
+        hasRole("CUSTOMER")
+    ) {
+        openReturn(
+            returnButton.dataset.return
+        );
+
+        return;
     }
 
-    if (button.dataset.compare) {
-        toggleCompare(Number(button.dataset.compare));
+    const startButton =
+        event.target.closest("[data-start]");
+
+    if (
+        startButton &&
+        PAGE === "staff" &&
+        hasRole("STAFF")
+    ) {
+        openStartRental(
+            startButton.dataset.start
+        );
+
+        return;
     }
 
-    if (button.dataset.close) {
-        el(button.dataset.close).close();
+    const completeButton =
+        event.target.closest("[data-complete]");
+
+    if (
+        completeButton &&
+        PAGE === "staff" &&
+        hasRole("STAFF")
+    ) {
+        openCompleteRental(
+            completeButton.dataset.complete
+        );
+
+        return;
+    }
+
+    const editButton =
+        event.target.closest("[data-edit]");
+
+    if (
+        editButton &&
+        PAGE === "admin" &&
+        hasRole("ADMIN")
+    ) {
+        openEditDress(
+            editButton.dataset.edit
+        );
+
+        return;
+    }
+
+    const deleteButton =
+        event.target.closest("[data-delete]");
+
+    if (
+        deleteButton &&
+        PAGE === "admin" &&
+        hasRole("ADMIN")
+    ) {
+        openDeleteDress(
+            deleteButton.dataset.delete
+        );
     }
 });
 
-// ==============================
-// START APPLICATION
-// ==============================
 
-updateRoleInterface();
+/* =========================================
+   25. IMAGE ERROR HANDLING
+   ========================================= */
 
-loadDresses();
+document.addEventListener(
+    "error",
+    event => {
+
+        const image = event.target;
+
+        if (
+            !(image instanceof HTMLImageElement)
+        ) {
+            return;
+        }
+
+        if (image.id === "dressImagePreview") {
+            show("dressImagePreview", false);
+            show("dressImagePlaceholder", true);
+
+            return;
+        }
+
+        if (image.dataset.fallback === "true") {
+            image.hidden = true;
+            return;
+        }
+
+        image.dataset.fallback = "true";
+
+        image.src = "/images/dress-1.jpg";
+
+    },
+    true
+);
+
+
+/* =========================================
+   26. CONNECT PAGE EVENTS
+   ========================================= */
+
+function bindEvents() {
+
+    // Login and register.
+
+    on("loginForm", "submit", login);
+
+    on("registerForm", "submit", register);
+
+    // Logout.
+
+    on("logoutButton", "click", logout);
+
+    // Collection filters.
+
+    on("search", "input", renderCatalog);
+
+    on("sizeFilter", "change", renderCatalog);
+
+    on("priceSort", "change", renderCatalog);
+
+    on("resetFilters", "click", resetFilters);
+
+    on("retryCatalog", "click", loadCatalog);
+
+    // Booking.
+
+    on("bookingForm", "submit", createBooking);
+
+    on("pickup", "change", updateBookingPrice);
+
+    on("due", "change", updateBookingPrice);
+
+    // Customer and Staff.
+
+    on("refreshBookings", "click", loadBookings);
+
+    on("retryBookings", "click", loadBookings);
+
+    on("confirmReturn", "click", confirmReturn);
+
+    // Staff filters.
+
+    on(
+        "bookingSearch",
+        "input",
+        renderStaffBookings
+    );
+
+    on(
+        "statusFilter",
+        "change",
+        renderStaffBookings
+    );
+
+    on(
+        "confirmStartRental",
+        "click",
+        confirmStartRental
+    );
+
+    on(
+        "confirmCompleteRental",
+        "click",
+        confirmCompleteRental
+    );
+
+    // Admin.
+
+    on(
+        "addDressButton",
+        "click",
+        openAddDress
+    );
+
+    on(
+        "emptyAddDress",
+        "click",
+        openAddDress
+    );
+
+    on(
+        "refreshDresses",
+        "click",
+        loadAdminDresses
+    );
+
+    on(
+        "retryAdmin",
+        "click",
+        loadAdminDresses
+    );
+
+    on(
+        "adminSearch",
+        "input",
+        renderAdminDresses
+    );
+
+    on(
+        "dressImage",
+        "input",
+        updateImagePreview
+    );
+
+    on(
+        "dressForm",
+        "submit",
+        saveDress
+    );
+
+    on(
+        "confirmDeleteDress",
+        "click",
+        confirmDeleteDress
+    );
+}
+
+
+/* =========================================
+   27. INITIALIZE WEBSITE
+   ========================================= */
+
+async function initialize() {
+
+    bindEvents();
+
+    await restoreSession();
+
+    updateHeader();
+
+    switch (PAGE) {
+
+        case "home":
+
+            break;
+
+
+        case "collection":
+
+            await loadCatalog();
+
+            restorePendingDress();
+
+            break;
+
+
+        case "login":
+
+        case "register":
+
+            if (currentUser) {
+                const pending =
+                    sessionStorage.getItem(
+                        PENDING_KEY
+                    );
+
+                if (
+                    pending &&
+                    hasRole("CUSTOMER")
+                ) {
+                    window.location.replace(
+                        "/collection.html"
+                    );
+                } else {
+                    window.location.replace(
+                        dashboardUrl()
+                    );
+                }
+            }
+
+            break;
+
+
+        case "customer":
+
+            if (!protectDashboard("CUSTOMER")) {
+                return;
+            }
+
+            // Load dress photos for reservations.
+
+            try {
+                await fetchDresses();
+            } catch (error) {
+                console.warn(
+                    "Dress photos unavailable:",
+                    error.message
+                );
+            }
+
+            await loadBookings();
+
+            break;
+
+
+        case "staff":
+
+            if (!protectDashboard("STAFF")) {
+                return;
+            }
+
+            await loadBookings();
+
+            break;
+
+
+        case "admin":
+
+            if (!protectDashboard("ADMIN")) {
+                return;
+            }
+
+            await loadAdminDresses();
+
+            break;
+
+    }
+}
+
+initialize().catch(error => {
+    console.error(
+        "Application initialization failed:",
+        error
+    );
+
+    toast(
+        error.message || "Application error.",
+        "error"
+    );
+});

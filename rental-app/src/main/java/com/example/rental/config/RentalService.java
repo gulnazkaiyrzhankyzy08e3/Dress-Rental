@@ -78,7 +78,7 @@ public class RentalService {
     }
 
     @Transactional
-    @PreAuthorize("hasRole('STAFF')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     public RentalView start(UUID id) {
 
         var row = rentals.findByIdForUpdate(id)

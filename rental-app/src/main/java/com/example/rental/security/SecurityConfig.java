@@ -2,6 +2,7 @@ package com.example.rental.security;
 
 import com.example.rental.handler.ApiError;
 import com.example.rental.handler.CorrelationFilter;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
@@ -14,22 +15,28 @@ import javax.crypto.spec.SecretKeySpec;
 import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.*;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 
-import org.springframework.security.authentication.*;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 
-import org.springframework.security.core.userdetails.*;
+import org.springframework.security.core.userdetails.UserDetailsService;
+
 import org.springframework.security.provisioning.UserDetailsManager;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.provisioning.JdbcUserDetailsManager;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -46,77 +53,42 @@ import java.nio.charset.StandardCharsets;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    // ==========================================
+    // 1. PASSWORD ENCODER
+    // ==========================================
+
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+
+        DelegatingPasswordEncoder encoder =
+                (DelegatingPasswordEncoder)
+                        PasswordEncoderFactories
+                                .createDelegatingPasswordEncoder();
+
+        encoder.setDefaultPasswordEncoderForMatches(
+                new BCryptPasswordEncoder()
+        );
+
+        return encoder;
     }
 
-    // DEV USERS
+    // ==========================================
+    // 2. POSTGRESQL USERS
+    // ==========================================
 
     @Bean
-    @Profile("dev")
-    UserDetailsManager devUsers(
-            PasswordEncoder encoder,
-
-            @Value("${CSS_STAFF_USERNAME}")
-            String staff,
-
-            @Value("${CSS_STAFF_PASSWORD}")
-            String staffPassword,
-
-            @Value("${CSS_MANAGER_USERNAME}")
-            String manager,
-
-            @Value("${CSS_MANAGER_PASSWORD}")
-            String managerPassword,
-
-            @Value("${CSS_ADMIN_USERNAME:}")
-            String admin,
-
-            @Value("${CSS_ADMIN_PASSWORD:}")
-            String adminPassword
-    ) {
-
-        InMemoryUserDetailsManager users =
-                new InMemoryUserDetailsManager(
-
-                        User.withUsername(staff)
-                                .password(encoder.encode(staffPassword))
-                                .roles("STAFF")
-                                .build(),
-
-                        User.withUsername(manager)
-                                .password(encoder.encode(managerPassword))
-                                .roles("MANAGER")
-                                .build()
-                );
-
-        // Optional admin account
-
-        if (!admin.isBlank() && !adminPassword.isBlank()) {
-
-            users.createUser(
-                    User.withUsername(admin)
-                            .password(encoder.encode(adminPassword))
-                            .roles("ADMIN")
-                            .build()
-            );
-        }
-
-        return users;
-    }
-
-    // PRODUCTION USERS
-
-    @Bean
-    @Profile("!dev")
-    UserDetailsManager productionUsers(
+    UserDetailsManager databaseUsers(
             DataSource dataSource
     ) {
-        return new JdbcUserDetailsManager(dataSource);
+
+        return new JdbcUserDetailsManager(
+                dataSource
+        );
     }
 
-    // AUTHENTICATION
+    // ==========================================
+    // 3. AUTHENTICATION MANAGER
+    // ==========================================
 
     @Bean
     AuthenticationManager authenticationManager(
@@ -128,20 +100,26 @@ public class SecurityConfig {
                 new DaoAuthenticationProvider();
 
         provider.setUserDetailsService(users);
+
         provider.setPasswordEncoder(encoder);
 
         return new ProviderManager(provider);
     }
 
-    // JWT SECRET
+    // ==========================================
+    // 4. JWT SECRET KEY
+    // ==========================================
 
     @Bean
     SecretKey jwtKey(
-            @Value("${app.jwt.secret}") String secret
+            @Value("${app.jwt.secret}")
+            String secret
     ) {
 
         byte[] bytes =
-                secret.getBytes(StandardCharsets.UTF_8);
+                secret.getBytes(
+                        StandardCharsets.UTF_8
+                );
 
         if (bytes.length < 32) {
 
@@ -156,32 +134,50 @@ public class SecurityConfig {
         );
     }
 
+    // ==========================================
+    // 5. JWT ENCODER
+    // ==========================================
+
     @Bean
-    JwtEncoder jwtEncoder(SecretKey key) {
+    JwtEncoder jwtEncoder(
+            SecretKey key
+    ) {
 
         return new NimbusJwtEncoder(
                 new ImmutableSecret<>(key)
         );
     }
 
+    // ==========================================
+    // 6. JWT DECODER
+    // ==========================================
+
     @Bean
-    JwtDecoder jwtDecoder(SecretKey key) {
+    JwtDecoder jwtDecoder(
+            SecretKey key
+    ) {
 
         NimbusJwtDecoder decoder =
-                NimbusJwtDecoder.withSecretKey(key)
-                        .macAlgorithm(MacAlgorithm.HS256)
+                NimbusJwtDecoder
+                        .withSecretKey(key)
+                        .macAlgorithm(
+                                MacAlgorithm.HS256
+                        )
                         .build();
 
         decoder.setJwtValidator(
-                JwtValidators.createDefaultWithIssuer(
-                        TokenService.ISSUER
-                )
+                JwtValidators
+                        .createDefaultWithIssuer(
+                                TokenService.ISSUER
+                        )
         );
 
         return decoder;
     }
 
-    // JWT ROLES
+    // ==========================================
+    // 7. JWT ROLE CONVERTER
+    // ==========================================
 
     @Bean
     JwtAuthenticationConverter rolesFromToken() {
@@ -189,26 +185,42 @@ public class SecurityConfig {
         JwtGrantedAuthoritiesConverter roles =
                 new JwtGrantedAuthoritiesConverter();
 
-        roles.setAuthoritiesClaimName("roles");
-        roles.setAuthorityPrefix("ROLE_");
+        roles.setAuthoritiesClaimName(
+                "roles"
+        );
+
+        roles.setAuthorityPrefix(
+                "ROLE_"
+        );
 
         JwtAuthenticationConverter converter =
                 new JwtAuthenticationConverter();
 
-        converter.setJwtGrantedAuthoritiesConverter(roles);
+        converter.setJwtGrantedAuthoritiesConverter(
+                roles
+        );
 
         return converter;
     }
 
-    // JSON ERROR RESPONSE
+    // ==========================================
+    // 8. JSON ERROR RESPONSE
+    // ==========================================
 
     private static void writeError(
+
             HttpServletRequest request,
+
             HttpServletResponse response,
+
             ObjectMapper mapper,
+
             int status,
+
             String code,
+
             String message
+
     ) throws java.io.IOException {
 
         response.setStatus(status);
@@ -222,6 +234,7 @@ public class SecurityConfig {
         );
 
         mapper.writeValue(
+
                 response.getOutputStream(),
 
                 new ApiError(
@@ -232,194 +245,366 @@ public class SecurityConfig {
         );
     }
 
-    // SECURITY FILTER CHAIN
+    // ==========================================
+    // 9. SECURITY FILTER CHAIN
+    // ==========================================
 
     @Bean
     SecurityFilterChain api(
+
             HttpSecurity http,
-            ObjectMapper mapper
+
+            ObjectMapper mapper,
+
+            JwtAuthenticationConverter converter
+
     ) throws Exception {
 
-        AuthenticationEntryPoint unauth =
-                (req, res, ex) -> writeError(
-                        req,
-                        res,
-                        mapper,
-                        401,
-                        "UNAUTHENTICATED",
-                        "Valid token required"
-                );
+        // 401 UNAUTHENTICATED
+
+        AuthenticationEntryPoint unauthenticated =
+                (request, response, exception) ->
+
+                        writeError(
+
+                                request,
+
+                                response,
+
+                                mapper,
+
+                                401,
+
+                                "UNAUTHENTICATED",
+
+                                "Valid JWT token required"
+                        );
+
+        // 403 FORBIDDEN
 
         AccessDeniedHandler forbidden =
-                (req, res, ex) -> writeError(
-                        req,
-                        res,
-                        mapper,
-                        403,
-                        "FORBIDDEN",
-                        "Not allowed for your role"
-                );
+                (request, response, exception) ->
+
+                        writeError(
+
+                                request,
+
+                                response,
+
+                                mapper,
+
+                                403,
+
+                                "FORBIDDEN",
+
+                                "Not allowed for your role"
+                        );
 
         return http
 
-                .authorizeHttpRequests(r -> r
+                .authorizeHttpRequests(auth -> auth
 
-                        // PUBLIC FRONTEND
+                        // ==========================
+                        // PUBLIC HTML PAGES
+                        // ==========================
 
                         .requestMatchers(
+
                                 HttpMethod.GET,
+
                                 "/",
+
                                 "/index.html",
+
+                                "/collection.html",
+
+                                "/login.html",
+
+                                "/register.html",
+
+                                "/customer.html",
+
+                                "/staff.html",
+
+                                "/admin.html",
+
                                 "/style.css",
+
                                 "/app.js",
+
                                 "/favicon.ico",
-                                "/images/**"
+
+                                "/images/**",
+
+                                "/fonts/**"
+
                         ).permitAll()
+
+                        // ERROR DISPATCH
 
                         .dispatcherTypeMatchers(
+
                                 DispatcherType.ERROR
+
                         ).permitAll()
 
-                        // AUTHENTICATION
+                        // ==========================
+                        // LOGIN AND REGISTER
+                        // ==========================
 
                         .requestMatchers(
+
                                 HttpMethod.POST,
-                                "/api/v1/auth/login"
+
+                                "/api/v1/auth/login",
+
+                                "/api/v1/auth/register"
+
                         ).permitAll()
 
-                        // ACTUATOR
+                        // ==========================
+                        // PUBLIC DRESS COLLECTION
+                        // ==========================
 
                         .requestMatchers(
+
                                 HttpMethod.GET,
-                                "/actuator/health",
-                                "/actuator/info",
-                                "/actuator/env",
-                                "/actuator/heapdump"
+
+                                "/api/v1/dresses",
+
+                                "/api/v1/dresses/*/reviews"
+
                         ).permitAll()
 
-                        // SWAGGER
+                        // ==========================
+                        // USER PROFILE
+                        // ==========================
 
                         .requestMatchers(
-                                "/swagger-ui.html",
-                                "/swagger-ui/**",
-                                "/v3/api-docs",
-                                "/v3/api-docs/**"
-                        ).permitAll()
 
-                        // ADMIN PANEL
+                                HttpMethod.GET,
+
+                                "/api/me"
+
+                        ).hasAnyRole(
+
+                                "CUSTOMER",
+
+                                "STAFF",
+
+                                "ADMIN"
+                        )
+
+                        // ==========================
+                        // ADMIN — DRESS MANAGEMENT
+                        // ==========================
 
                         .requestMatchers(
+
                                 "/api/v1/admin/**"
+
                         ).hasRole("ADMIN")
 
-                        // PUBLIC DRESS CATALOG
+                        // ==========================
+                        // CUSTOMER — FAVORITES
+                        // ==========================
 
                         .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/v1/dresses",
+
+                                "/api/v1/favorites",
+
+                                "/api/v1/favorites/**"
+
+                        ).hasRole("CUSTOMER")
+
+                        // ==========================
+                        // CUSTOMER — REVIEWS
+                        // ==========================
+
+                        .requestMatchers(
+
+                                HttpMethod.POST,
+
                                 "/api/v1/dresses/*/reviews"
+
+                        ).hasRole("CUSTOMER")
+
+                        // ==========================
+                        // CUSTOMER — RETURN REQUEST
+                        // ==========================
+
+                        .requestMatchers(
+
+                                HttpMethod.POST,
+
+                                "/api/v1/customer/bookings/*/return"
+
+                        ).hasRole("CUSTOMER")
+
+                        // ==========================
+                        // CUSTOMER AND STAFF
+                        // CREATE BOOKING
+                        // ==========================
+
+                        .requestMatchers(
+
+                                HttpMethod.POST,
+
+                                "/api/v1/customer/bookings"
+
+                        ).hasAnyRole(
+
+                                "CUSTOMER",
+
+                                "STAFF"
+                        )
+
+                        // ==========================
+                        // CUSTOMER AND STAFF
+                        // VIEW BOOKINGS
+                        // ==========================
+
+                        .requestMatchers(
+
+                                HttpMethod.GET,
+
+                                "/api/v1/customer/bookings"
+
+                        ).hasAnyRole(
+
+                                "CUSTOMER",
+
+                                "STAFF"
+                        )
+
+                        // ==========================
+                        // STAFF — START RENTAL
+                        // ==========================
+
+                        .requestMatchers(
+
+                                HttpMethod.POST,
+
+                                "/api/v1/rentals/*/start"
+
+                        ).hasRole("STAFF")
+
+                        // ==========================
+                        // STAFF — COMPLETE RENTAL
+                        // ==========================
+
+                        .requestMatchers(
+
+                                HttpMethod.POST,
+
+                                "/api/v1/rentals/*/complete"
+
+                        ).hasRole("STAFF")
+
+                        // ==========================
+                        // STAFF — RENTAL API
+                        // ==========================
+
+                        .requestMatchers(
+
+                                "/api/v1/rentals",
+
+                                "/api/v1/rentals/**"
+
+                        ).hasRole("STAFF")
+
+                        // ==========================
+                        // ACTUATOR
+                        // ==========================
+
+                        .requestMatchers(
+
+                                HttpMethod.GET,
+
+                                "/actuator/health",
+
+                                "/actuator/info"
+
                         ).permitAll()
 
-                        // CUSTOMER REVIEWS
+                        // ==========================
+                        // SWAGGER
+                        // ==========================
 
                         .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/dresses/*/reviews"
-                        ).hasRole("CUSTOMER")
 
-                        // CUSTOMER FAVORITES
+                                "/swagger-ui.html",
 
-                        .requestMatchers(
-                                "/api/v1/favorites",
-                                "/api/v1/favorites/**"
-                        ).hasRole("CUSTOMER")
+                                "/swagger-ui/**",
 
-                        // START RENTAL
+                                "/v3/api-docs",
 
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/rentals/*/start"
-                        ).hasAnyRole(
-                                "STAFF",
-                                "ADMIN"
-                        )
+                                "/v3/api-docs/**"
 
-                        // COMPLETE RENTAL
+                        ).permitAll()
 
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/rentals/*/complete"
-                        ).hasAnyRole(
-                                "STAFF",
-                                "ADMIN"
-                        )
-
-                        // CUSTOMER RETURN
-
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/customer/bookings/*/return"
-                        ).hasRole("CUSTOMER")
-
-                        // USER PROFILE
-
-                        .requestMatchers(
-                                "/api/me"
-                        ).hasAnyRole(
-                                "CUSTOMER",
-                                "STAFF",
-                                "ADMIN"
-                        )
-
-                        // CUSTOMER BOOKINGS
-
-                        .requestMatchers(
-                                "/api/v1/customer/**"
-                        ).hasAnyRole(
-                                "CUSTOMER",
-                                "STAFF",
-                                "ADMIN"
-                        )
-
-                        // OTHER RENTAL API
-
-                        .requestMatchers(
-                                "/api/v1/**"
-                        ).hasAnyRole(
-                                "STAFF",
-                                "ADMIN"
-                        )
+                        // ==========================
+                        // DENY OTHER REQUESTS
+                        // ==========================
 
                         .anyRequest().denyAll()
                 )
 
-                .csrf(c -> c.disable())
+                // ==============================
+                // STATELESS JWT SECURITY
+                // ==============================
 
-                .sessionManagement(s ->
-                        s.sessionCreationPolicy(
+                .csrf(csrf -> csrf.disable())
+
+                .sessionManagement(session ->
+
+                        session.sessionCreationPolicy(
+
                                 SessionCreationPolicy.STATELESS
                         )
                 )
 
-                .formLogin(f -> f.disable())
+                .formLogin(form -> form.disable())
 
-                .httpBasic(b -> b.disable())
+                .httpBasic(basic -> basic.disable())
 
-                .exceptionHandling(e -> e
-                        .authenticationEntryPoint(unauth)
-                        .accessDeniedHandler(forbidden)
+                .logout(logout -> logout.disable())
+
+                // ==============================
+                // ERROR HANDLING
+                // ==============================
+
+                .exceptionHandling(errors -> errors
+
+                        .authenticationEntryPoint(
+                                unauthenticated
+                        )
+
+                        .accessDeniedHandler(
+                                forbidden
+                        )
                 )
 
-                .oauth2ResourceServer(o -> o
+                // ==============================
+                // JWT RESOURCE SERVER
+                // ==============================
 
-                        .jwt(j ->
-                                j.jwtAuthenticationConverter(
-                                        rolesFromToken()
+                .oauth2ResourceServer(oauth -> oauth
+
+                        .jwt(jwt -> jwt
+
+                                .jwtAuthenticationConverter(
+                                        converter
                                 )
                         )
 
-                        .authenticationEntryPoint(unauth)
-                        .accessDeniedHandler(forbidden)
+                        .authenticationEntryPoint(
+                                unauthenticated
+                        )
+
+                        .accessDeniedHandler(
+                                forbidden
+                        )
                 )
 
                 .build();

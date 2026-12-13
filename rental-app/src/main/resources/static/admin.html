@@ -1,0 +1,636 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Dashboard — Belle & Bloom</title>
+
+    <link rel="stylesheet" href="/style.css?v=30">
+    <script src="/app.js?v=30" defer></script>
+</head>
+
+<body class="dashboard-page admin-page"
+      data-page="admin">
+
+<!-- HEADER -->
+
+<header class="header">
+
+    <div class="header-container">
+
+        <a href="/admin.html" class="logo">
+
+            <span class="logo-crown">♕</span>
+
+            <span class="logo-text">
+                Belle & Bloom
+                <small>DRESS RENTAL</small>
+            </span>
+
+        </a>
+
+        <nav class="navigation">
+
+            <a href="/admin.html" class="active">
+                Manage dresses
+            </a>
+
+            <a href="/collection.html">
+                Collection
+            </a>
+
+        </nav>
+
+        <div class="header-actions">
+
+            <span class="role-label">
+                Admin
+            </span>
+
+            <button type="button"
+                    id="logoutButton"
+                    class="btn btn-outline">
+
+                Logout
+
+            </button>
+
+        </div>
+
+    </div>
+
+</header>
+
+<!-- MAIN -->
+
+<main class="dashboard-main"
+      id="dashboard"
+      hidden>
+
+    <!-- DASHBOARD HEADER -->
+
+    <section class="dashboard-heading">
+
+        <div>
+
+            <span class="eyebrow">
+                BELLE & BLOOM
+            </span>
+
+            <h1>Admin Dashboard</h1>
+
+            <p>
+                Welcome,
+                <strong id="userInfo">Admin</strong>
+            </p>
+
+        </div>
+
+        <button type="button"
+                id="addDressButton"
+                class="btn btn-primary">
+
+            + Add new dress
+
+        </button>
+
+    </section>
+
+    <!-- DRESS MANAGEMENT -->
+
+    <section class="dashboard-panel">
+
+        <div class="panel-heading">
+
+            <div>
+
+                <h2>Manage dresses</h2>
+
+                <p>Add, edit or remove dresses.</p>
+
+            </div>
+
+            <button type="button"
+                    id="refreshDresses"
+                    class="btn btn-outline">
+
+                ↻ Refresh
+
+            </button>
+
+        </div>
+
+        <!-- SEARCH -->
+
+        <div class="admin-filters">
+
+            <div class="search-wrapper">
+
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="18"
+                     height="18"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round">
+
+                    <circle cx="11" cy="11" r="7"/>
+
+                    <path d="m20 20-4-4"/>
+
+                </svg>
+
+                <input type="search"
+                       id="adminSearch"
+                       placeholder="Search dresses..."
+                       aria-label="Search dresses">
+
+            </div>
+
+        </div>
+
+        <!-- DRESS COUNT -->
+
+        <div class="table-toolbar">
+
+            <span id="adminDressCount">
+                Loading dresses...
+            </span>
+
+        </div>
+
+        <!-- LOADING -->
+
+        <div id="adminLoading"
+             class="loading-state">
+
+            <span class="loading-spinner"></span>
+
+            <p>Loading dresses...</p>
+
+        </div>
+
+        <!-- DRESS TABLE -->
+
+        <div id="adminTable"
+             class="table-wrapper"
+             hidden>
+
+            <table class="data-table admin-table">
+
+                <thead>
+
+                <tr>
+
+                    <th scope="col">Photo</th>
+
+                    <th scope="col">Dress name</th>
+
+                    <th scope="col">Category</th>
+
+                    <th scope="col">Color</th>
+
+                    <th scope="col">Sizes</th>
+
+                    <th scope="col">Price / day</th>
+
+                    <th scope="col">Actions</th>
+
+                </tr>
+
+                </thead>
+
+                <tbody id="adminDressList">
+
+                <!-- Dresses are loaded from
+                     the database by app.js -->
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- EMPTY STATE -->
+
+        <div id="adminEmpty"
+             class="empty-state"
+             hidden>
+
+            <span class="empty-icon">♕</span>
+
+            <h3>No dresses found</h3>
+
+            <p>Add a dress to your collection.</p>
+
+            <button type="button"
+                    id="emptyAddDress"
+                    class="btn btn-primary">
+
+                + Add dress
+
+            </button>
+
+        </div>
+
+        <!-- ERROR STATE -->
+
+        <div id="adminError"
+             class="error-state"
+             role="alert"
+             hidden>
+
+            <p>Unable to load dresses.</p>
+
+            <button type="button"
+                    id="retryAdmin"
+                    class="btn btn-outline">
+
+                Try again
+
+            </button>
+
+        </div>
+
+    </section>
+
+</main>
+
+<!-- ADD / EDIT DRESS DIALOG -->
+
+<dialog id="dressDialog" class="modal dress-modal">
+
+    <button type="button"
+            class="modal-close"
+            data-close="dressDialog"
+            aria-label="Close">
+
+        ×
+
+    </button>
+
+    <div class="modal-heading">
+
+        <span class="modal-crown">♕</span>
+
+        <h2 id="dressFormTitle">
+            Add new dress
+        </h2>
+
+        <p>Enter the dress information.</p>
+
+    </div>
+
+    <form id="dressForm" class="form">
+
+        <!-- DRESS ID -->
+
+        <input type="hidden"
+               id="editDressId">
+
+        <!-- IMAGE PREVIEW -->
+
+        <div class="admin-image-preview">
+
+            <img id="dressImagePreview"
+                 alt="Dress preview"
+                 hidden>
+
+            <div id="dressImagePlaceholder"
+                 class="image-placeholder">
+
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="32"
+                     height="32"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.3">
+
+                    <rect x="3"
+                          y="3"
+                          width="18"
+                          height="18"
+                          rx="2"/>
+
+                    <circle cx="8.5"
+                            cy="8.5"
+                            r="1.5"/>
+
+                    <path d="m21 15-5-5L5 21"/>
+
+                </svg>
+
+                <span>Dress photo</span>
+
+            </div>
+
+        </div>
+
+        <!-- NAME -->
+
+        <div class="form-group">
+
+            <label for="dressName">
+                Dress name
+            </label>
+
+            <input type="text"
+                   id="dressName"
+                   placeholder="Rose Enchantée"
+                   maxlength="150"
+                   required>
+
+        </div>
+
+        <!-- CATEGORY AND COLOR -->
+
+        <div class="form-row">
+
+            <div class="form-group">
+
+                <label for="dressCategory">
+                    Category
+                </label>
+
+                <input type="text"
+                       id="dressCategory"
+                       list="dressCategories"
+                       placeholder="Select category"
+                       required>
+
+                <datalist id="dressCategories">
+
+                    <option value="Ball gowns">
+                    <option value="Evening">
+                    <option value="Bridal">
+                    <option value="Cocktail">
+
+                </datalist>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="dressColor">
+                    Color
+                </label>
+
+                <input type="text"
+                       id="dressColor"
+                       list="dressColors"
+                       placeholder="Select color"
+                       required>
+
+                <datalist id="dressColors">
+
+                    <option value="Pink">
+                    <option value="White">
+                    <option value="Blue">
+                    <option value="Black">
+                    <option value="Red">
+                    <option value="Purple">
+                    <option value="Green">
+                    <option value="Gold">
+                    <option value="Silver">
+                    <option value="Peach">
+
+                </datalist>
+
+            </div>
+
+        </div>
+
+        <!-- PRICE -->
+
+        <div class="form-group">
+
+            <label for="dressPrice">
+                Price per day (₸)
+            </label>
+
+            <input type="number"
+                   id="dressPrice"
+                   placeholder="18000"
+                   min="1"
+                   step="1"
+                   required>
+
+        </div>
+
+        <!-- SIZES -->
+
+        <div class="form-group">
+
+            <label for="dressSizes">
+                Available sizes
+            </label>
+
+            <input type="text"
+                   id="dressSizes"
+                   placeholder="XS S M L"
+                   required>
+
+            <small class="field-hint">
+                Separate sizes with spaces.
+            </small>
+
+        </div>
+
+        <!-- IMAGE PATH -->
+
+        <div class="form-group">
+
+            <label for="dressImage">
+                Image URL or path
+            </label>
+
+            <input type="text"
+                   id="dressImage"
+                   placeholder="/images/dress-16.jpg"
+                   required>
+
+        </div>
+
+        <!-- DESCRIPTION -->
+
+        <div class="form-group">
+
+            <label for="dressDescription">
+                Description
+            </label>
+
+            <textarea id="dressDescription"
+                      rows="3"
+                      maxlength="2000"
+                      placeholder="Short dress description..."
+                      required></textarea>
+
+        </div>
+
+        <!-- ERROR -->
+
+        <div id="dressFormError"
+             class="form-error"
+             role="alert"
+             hidden>
+        </div>
+
+        <!-- BUTTONS -->
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    id="cancelEdit"
+                    class="btn btn-outline"
+                    data-close="dressDialog">
+
+                Cancel
+
+            </button>
+
+            <button type="submit"
+                    id="saveDressButton"
+                    class="btn btn-primary">
+
+                Save dress
+
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+<!-- DELETE CONFIRMATION -->
+
+<dialog id="deleteDressDialog"
+        class="modal delete-modal">
+
+    <button type="button"
+            class="modal-close"
+            data-close="deleteDressDialog"
+            aria-label="Close">
+
+        ×
+
+    </button>
+
+    <div class="modal-heading">
+
+        <div class="delete-icon">
+
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="30"
+                 height="30"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.5"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <path d="M3 6h18"/>
+
+                <path d="M8 6V4h8v2"/>
+
+                <path d="m5 6 1 14h12l1-14"/>
+
+                <path d="M10 10v6M14 10v6"/>
+
+            </svg>
+
+        </div>
+
+        <h2>Remove dress?</h2>
+
+        <p>
+            This dress will be removed
+            from the collection.
+        </p>
+
+    </div>
+
+    <div class="delete-preview">
+
+        <img id="deleteDressImage"
+             alt="Selected dress"
+             hidden>
+
+        <strong id="deleteDressName">
+            Selected dress
+        </strong>
+
+    </div>
+
+    <div id="deleteDressError"
+         class="form-error"
+         role="alert"
+         hidden>
+    </div>
+
+    <div class="modal-actions">
+
+        <button type="button"
+                class="btn btn-outline"
+                data-close="deleteDressDialog">
+
+            Cancel
+
+        </button>
+
+        <button type="button"
+                id="confirmDeleteDress"
+                class="btn btn-danger">
+
+            Remove dress
+
+        </button>
+
+    </div>
+
+</dialog>
+
+<!-- FOOTER -->
+
+<footer class="footer dashboard-footer">
+
+    <div class="footer-container">
+
+        <div class="footer-brand">
+
+            <span class="footer-crown">♕</span>
+
+            <h3>Belle & Bloom</h3>
+
+            <p>Admin Workspace</p>
+
+        </div>
+
+        <div class="footer-copyright">
+
+            © 2026 Belle & Bloom.
+            All rights reserved.
+
+        </div>
+
+    </div>
+
+</footer>
+
+<!-- NOTIFICATION -->
+
+<div id="toast"
+     class="toast"
+     role="status"
+     hidden>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,528 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Staff Dashboard — Belle & Bloom</title>
+
+    <link rel="stylesheet" href="/style.css?v=30">
+    <script src="/app.js?v=30" defer></script>
+</head>
+
+<body class="dashboard-page staff-page"
+      data-page="staff">
+
+<!-- HEADER -->
+
+<header class="header">
+
+    <div class="header-container">
+
+        <a href="/staff.html" class="logo">
+
+            <span class="logo-crown">♕</span>
+
+            <span class="logo-text">
+                Belle & Bloom
+                <small>DRESS RENTAL</small>
+            </span>
+
+        </a>
+
+        <nav class="navigation">
+
+            <a href="/staff.html" class="active">
+                Reservations
+            </a>
+
+        </nav>
+
+        <div class="header-actions">
+
+            <span class="role-label">
+                Staff
+            </span>
+
+            <button type="button"
+                    id="logoutButton"
+                    class="btn btn-outline">
+
+                Logout
+
+            </button>
+
+        </div>
+
+    </div>
+
+</header>
+
+<!-- MAIN -->
+
+<main class="dashboard-main"
+      id="dashboard"
+      hidden>
+
+    <!-- DASHBOARD HEADER -->
+
+    <section class="dashboard-heading">
+
+        <div>
+
+            <span class="eyebrow">
+                BELLE & BLOOM
+            </span>
+
+            <h1>Staff Dashboard</h1>
+
+            <p>
+                Welcome,
+                <strong id="userInfo">Staff</strong>
+            </p>
+
+        </div>
+
+        <a href="/collection.html"
+           class="btn btn-primary"
+           id="newBookingButton">
+
+            + New reservation
+
+        </a>
+
+    </section>
+
+    <!-- RESERVATIONS PANEL -->
+
+    <section class="dashboard-panel">
+
+        <div class="panel-heading">
+
+            <div>
+
+                <h2>All reservations</h2>
+
+                <p>Manage customer dress rentals.</p>
+
+            </div>
+
+            <button type="button"
+                    id="refreshBookings"
+                    class="btn btn-outline">
+
+                ↻ Refresh
+
+            </button>
+
+        </div>
+
+        <!-- SIMPLE FILTERS -->
+
+        <div class="staff-filters">
+
+            <div class="search-wrapper">
+
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="18"
+                     height="18"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round">
+
+                    <circle cx="11" cy="11" r="7"/>
+
+                    <path d="m20 20-4-4"/>
+
+                </svg>
+
+                <input type="search"
+                       id="bookingSearch"
+                       placeholder="Search customer or dress..."
+                       aria-label="Search reservations">
+
+            </div>
+
+            <select id="statusFilter"
+                    aria-label="Filter by status">
+
+                <option value="">
+                    All statuses
+                </option>
+
+                <option value="BOOKED">
+                    Booked
+                </option>
+
+                <option value="RENTED">
+                    Rented
+                </option>
+
+                <option value="RETURN_REQUESTED">
+                    Return requested
+                </option>
+
+                <option value="RETURNED">
+                    Returned
+                </option>
+
+            </select>
+
+        </div>
+
+        <!-- RESERVATION COUNT -->
+
+        <div class="table-toolbar">
+
+            <span id="bookingCount">
+                Loading reservations...
+            </span>
+
+        </div>
+
+        <!-- LOADING -->
+
+        <div id="bookingsLoading"
+             class="loading-state">
+
+            <span class="loading-spinner"></span>
+
+            <p>Loading reservations...</p>
+
+        </div>
+
+        <!-- RESERVATIONS TABLE -->
+
+        <div id="bookingsTable"
+             class="table-wrapper"
+             hidden>
+
+            <table class="data-table">
+
+                <thead>
+
+                <tr>
+
+                    <th scope="col">Customer</th>
+
+                    <th scope="col">Dress</th>
+
+                    <th scope="col">Size</th>
+
+                    <th scope="col">Pickup</th>
+
+                    <th scope="col">Return</th>
+
+                    <th scope="col">Status</th>
+
+                    <th scope="col">Action</th>
+
+                </tr>
+
+                </thead>
+
+                <tbody id="bookings">
+
+                <!-- Reservation rows are loaded
+                     from the database by app.js -->
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- EMPTY STATE -->
+
+        <div id="bookingsEmpty"
+             class="empty-state"
+             hidden>
+
+            <span class="empty-icon">♕</span>
+
+            <h3>No reservations found</h3>
+
+            <p>
+                Customer reservations will appear here.
+            </p>
+
+            <a href="/collection.html"
+               class="btn btn-primary">
+
+                Create reservation
+
+            </a>
+
+        </div>
+
+        <!-- ERROR STATE -->
+
+        <div id="bookingsError"
+             class="error-state"
+             role="alert"
+             hidden>
+
+            <p>Unable to load reservations.</p>
+
+            <button type="button"
+                    id="retryBookings"
+                    class="btn btn-outline">
+
+                Try again
+
+            </button>
+
+        </div>
+
+    </section>
+
+</main>
+
+<!-- START RENTAL CONFIRMATION -->
+
+<dialog id="startRentalDialog"
+        class="modal">
+
+    <button type="button"
+            class="modal-close"
+            data-close="startRentalDialog"
+            aria-label="Close">
+
+        ×
+
+    </button>
+
+    <div class="modal-heading">
+
+        <span class="modal-crown">♕</span>
+
+        <h2>Start rental</h2>
+
+        <p>
+            Confirm that the dress has been
+            given to the customer.
+        </p>
+
+    </div>
+
+    <div class="rental-preview">
+
+        <div class="preview-row">
+
+            <span>Customer</span>
+
+            <strong id="startCustomerName">
+                Customer
+            </strong>
+
+        </div>
+
+        <div class="preview-row">
+
+            <span>Dress</span>
+
+            <strong id="startDressName">
+                Selected dress
+            </strong>
+
+        </div>
+
+        <div class="preview-row">
+
+            <span>Size</span>
+
+            <strong id="startDressSize">
+                —
+            </strong>
+
+        </div>
+
+        <div class="status-transition">
+
+            <span class="status status-booked">
+                Booked
+            </span>
+
+            <span>→</span>
+
+            <span class="status status-rented">
+                Rented
+            </span>
+
+        </div>
+
+    </div>
+
+    <div id="startRentalError"
+         class="form-error"
+         role="alert"
+         hidden>
+    </div>
+
+    <div class="modal-actions">
+
+        <button type="button"
+                class="btn btn-outline"
+                data-close="startRentalDialog">
+
+            Cancel
+
+        </button>
+
+        <button type="button"
+                id="confirmStartRental"
+                class="btn btn-primary">
+
+            Start rental
+
+        </button>
+
+    </div>
+
+</dialog>
+
+<!-- COMPLETE RENTAL CONFIRMATION -->
+
+<dialog id="completeRentalDialog"
+        class="modal">
+
+    <button type="button"
+            class="modal-close"
+            data-close="completeRentalDialog"
+            aria-label="Close">
+
+        ×
+
+    </button>
+
+    <div class="modal-heading">
+
+        <span class="modal-crown">♕</span>
+
+        <h2>Complete rental</h2>
+
+        <p>
+            Confirm that the customer has
+            returned the dress.
+        </p>
+
+    </div>
+
+    <div class="rental-preview">
+
+        <div class="preview-row">
+
+            <span>Customer</span>
+
+            <strong id="completeCustomerName">
+                Customer
+            </strong>
+
+        </div>
+
+        <div class="preview-row">
+
+            <span>Dress</span>
+
+            <strong id="completeDressName">
+                Selected dress
+            </strong>
+
+        </div>
+
+        <div class="preview-row">
+
+            <span>Size</span>
+
+            <strong id="completeDressSize">
+                —
+            </strong>
+
+        </div>
+
+        <div class="status-transition">
+
+            <span class="status status-rented">
+                Rented
+            </span>
+
+            <span>→</span>
+
+            <span class="status status-returned">
+                Returned
+            </span>
+
+        </div>
+
+    </div>
+
+    <div id="completeRentalError"
+         class="form-error"
+         role="alert"
+         hidden>
+    </div>
+
+    <div class="modal-actions">
+
+        <button type="button"
+                class="btn btn-outline"
+                data-close="completeRentalDialog">
+
+            Cancel
+
+        </button>
+
+        <button type="button"
+                id="confirmCompleteRental"
+                class="btn btn-primary">
+
+            Complete rental
+
+        </button>
+
+    </div>
+
+</dialog>
+
+<!-- FOOTER -->
+
+<footer class="footer dashboard-footer">
+
+    <div class="footer-container">
+
+        <div class="footer-brand">
+
+            <span class="footer-crown">♕</span>
+
+            <h3>Belle & Bloom</h3>
+
+            <p>Staff Workspace</p>
+
+        </div>
+
+        <div class="footer-copyright">
+
+            © 2026 Belle & Bloom.
+            All rights reserved.
+
+        </div>
+
+    </div>
+
+</footer>
+
+<!-- NOTIFICATION -->
+
+<div id="toast"
+     class="toast"
+     role="status"
+     hidden>
+</div>
+
+</body>
+</html>
