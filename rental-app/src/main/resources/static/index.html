@@ -2,109 +2,54 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>Belle & Bloom | Dress Rental</title>
-
-    <link rel="stylesheet" href="/style.css?v=20">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Belle & Bloom | Luxury Dress Rental</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
 </head>
-
 <body>
 
-<header class="nav">
-
-    <a class="brand" href="#home">
-        ♕ Belle & Bloom
-        <small>THE DRESS ATELIER</small>
-    </a>
-
+<header class="header">
+    <a href="#" class="logo">Belle & Bloom ♕</a>
     <nav>
-        <a href="#home">Home</a>
         <a href="#collection">Collection</a>
-        <a href="#how">How it works</a>
-        <a href="#studio">My Account</a>
+        <a href="#stylist">Personal stylist</a>
+        <button id="favoritesButton">♡ Favorites (<span id="favCount">0</span>)</button>
+        <a href="#studio">My account</a>
     </nav>
-
-    <div class="nav-actions">
-
-        <button id="favorites" class="outline">
-            ♡ <span id="favCount">0</span>
-        </button>
-
-        <a href="#studio" class="pill">
-            My rentals
-        </a>
-
-    </div>
-
 </header>
 
-<main id="home">
-
-    <section class="hero">
-
-        <div class="hero-copy">
-
-            <span class="eyebrow">
-                ✧ THE FAIRYTALE COLLECTION ✧
-            </span>
-
-            <h1>
-                Every girl deserves
-                <br>
-                a <em>fairytale.</em>
-            </h1>
-
-            <p>
-                Discover beautiful dresses for your
-                most unforgettable moments.
-                Be the princess of your own story.
-            </p>
-
-            <a href="#collection" class="pill">
-                Explore the collection ↗
-            </a>
-
-            <div class="hero-note">
-                ♡ Luxury dresses · Magical moments
-            </div>
-
-        </div>
-
-        <div class="hero-art" id="heroArt"></div>
-
-    </section>
-
-    <div class="ribbon">
-        ✧ YOUR MOMENT · YOUR MAGIC · YOUR DRESS ✧
+<section class="hero">
+    <div class="hero-content">
+        <span class="eyebrow">THE LUXURY RENTAL COLLECTION</span>
+        <h1>Your dress.<br>Your moment.<br>Your magic.</h1>
+        <p>Beautiful dresses for unforgettable moments.
+            Find your perfect look with Belle & Bloom.</p>
+        <a href="#collection" class="button">Explore collection ♡</a>
     </div>
+    <img src="/images/dress-1.jpg" alt="Luxury evening dress">
+</section>
+
+<div class="benefits">
+    <span>✧ Premium collection</span>
+    <span>♡ Made for your moment</span>
+    <span>♕ Affordable luxury</span>
+    <span>✧ Easy online booking</span>
+</div>
+
+<main>
 
     <section id="collection" class="section">
-
         <div class="section-heading">
-
-            <span class="eyebrow">
-                THE WARDROBE OF DREAMS
-            </span>
-
-            <h2>
-                Find your <em>perfect dress</em>
-            </h2>
-
-            <p>
-                15 beautiful dresses for every special occasion.
-            </p>
-
+            <span class="eyebrow">FIND YOUR MAGIC</span>
+            <h2>The Dream Collection</h2>
+            <p>Discover your next unforgettable look.</p>
         </div>
 
+        <div id="categories" class="categories"></div>
+
         <div class="filters">
-
-            <div id="categories"></div>
-
-            <input id="search"
-                   placeholder="Search dresses...">
+            <input id="search" placeholder="Search your dream dress...">
 
             <select id="sizeFilter">
                 <option value="">All sizes</option>
@@ -112,305 +57,287 @@
                 <option>S</option>
                 <option>M</option>
                 <option>L</option>
+                <option>XL</option>
             </select>
 
+            <select id="colorFilter">
+                <option value="">All colors</option>
+                <option>Pink</option>
+                <option>White</option>
+                <option>Black</option>
+                <option>Blue</option>
+                <option>Green</option>
+                <option>Gold</option>
+                <option>Silver</option>
+                <option>Purple</option>
+                <option>Red</option>
+                <option>Peach</option>
+            </select>
+
+            <select id="priceSort">
+                <option value="">Sort by price</option>
+                <option value="asc">Low to High</option>
+                <option value="desc">High to Low</option>
+            </select>
+
+            <select id="ratingFilter">
+                <option value="0">All ratings</option>
+                <option value="4">4+ stars</option>
+                <option value="5">5 stars</option>
+            </select>
+
+            <button id="resetFilters" class="outline">Reset</button>
         </div>
 
+        <p id="dressCount"></p>
         <div id="catalog" class="catalog"></div>
-
     </section>
 
-    <section id="how" class="section how">
+    <section id="stylist" class="stylist section">
+        <span class="eyebrow">YOUR PERSONAL STYLIST</span>
+        <h2>Find your perfect dress ✧</h2>
+        <p>Tell us about your dream look.</p>
 
-        <div class="section-heading">
+        <form id="stylistForm">
+            <label>Occasion</label>
+            <select id="stylistCategory">
+                <option value="Ball gowns">Birthday / Graduation</option>
+                <option value="Bridal">Wedding</option>
+                <option value="Evening">Evening / Romantic date</option>
+            </select>
 
-            <span class="eyebrow">
-                AS EASY AS MAGIC
-            </span>
+            <label>Your size</label>
+            <select id="stylistSize">
+                <option>XS</option>
+                <option>S</option>
+                <option>M</option>
+                <option>L</option>
+                <option>XL</option>
+            </select>
 
-            <h2>Your fairytale journey</h2>
+            <label>Maximum budget (₸)</label>
+            <input id="stylistBudget" type="number"
+                   min="1" value="25000" required>
 
-        </div>
+            <button type="submit">Find my dream dress ♡</button>
+        </form>
 
-        <div class="three">
-
-            <article>
-                <span>01 ♡</span>
-                <h3>Choose a dress</h3>
-                <p>Find your dream dress.</p>
-            </article>
-
-            <article>
-                <span>02 ✧</span>
-                <h3>Make a reservation</h3>
-                <p>Select your size and dates.</p>
-            </article>
-
-            <article>
-                <span>03 ♕</span>
-                <h3>Enjoy your moment</h3>
-                <p>Wear your dress and return it.</p>
-            </article>
-
-        </div>
-
+        <div id="stylistResults" class="catalog"></div>
     </section>
 
-    <section id="studio" class="section studio">
-
+    <section id="studio" class="section">
         <div class="section-heading">
-
-            <span class="eyebrow">
-                YOUR PRIVATE ATELIER
-            </span>
-
+            <span class="eyebrow">YOUR PRIVATE STUDIO</span>
             <h2>My Account</h2>
+        </div>
 
-            <p>
-                Your dresses, reservations and magical moments.
-            </p>
+        <div id="authPanel" class="auth-grid">
+
+            <form id="loginForm" class="panel">
+                <h2>Welcome back ♡</h2>
+
+                <label>Username or email</label>
+                <input id="loginUsername" required>
+
+                <label>Password</label>
+                <input id="loginPassword" type="password" required>
+
+                <button type="submit">Sign in</button>
+            </form>
+
+            <form id="registerForm" class="panel">
+                <h2>Create an account</h2>
+
+                <label>Full name</label>
+                <input id="registerName" required>
+
+                <label>Email</label>
+                <input id="registerEmail" type="email" required>
+
+                <label>Phone</label>
+                <input id="registerPhone" type="tel" required>
+
+                <label>Password</label>
+                <input id="registerPassword" type="password"
+                       minlength="8" required>
+
+                <button type="submit">Join Belle & Bloom</button>
+            </form>
 
         </div>
 
-        <div class="panel">
+        <div id="dashboard" class="panel" hidden>
 
-            <div id="authPane">
-
-                <div class="auth-tabs">
-
-                    <button id="showLogin">
-                        Sign in
-                    </button>
-
-                    <button id="showRegister"
-                            class="secondary">
-                        Create account
-                    </button>
-
+            <div class="dashboard-header">
+                <div>
+                    <h2 id="dashboardTitle">My dashboard</h2>
+                    <p id="userInfo"></p>
+                    <p id="sessionTime"></p>
                 </div>
-
-                <div id="loginPane">
-
-                    <h2>Welcome back, princess ♡</h2>
-
-                    <form id="loginForm">
-
-                        <label for="username">
-                            Email or username
-                        </label>
-
-                        <input id="username"
-                               autocomplete="username"
-                               placeholder="Your email"
-                               required>
-
-                        <label for="password">
-                            Password
-                        </label>
-
-                        <input id="password"
-                               type="password"
-                               autocomplete="current-password"
-                               placeholder="Your password"
-                               required>
-
-                        <button type="submit">
-                            Sign in ♡
-                        </button>
-
-                    </form>
-
-                </div>
-
-                <div id="registerPane" hidden>
-
-                    <h2>Become our princess ♕</h2>
-
-                    <form id="registerForm">
-
-                        <label for="regName">
-                            Full name
-                        </label>
-
-                        <input id="regName"
-                               maxlength="100"
-                               placeholder="Your full name"
-                               required>
-
-                        <label for="regEmail">
-                            Email
-                        </label>
-
-                        <input id="regEmail"
-                               type="email"
-                               maxlength="100"
-                               placeholder="example@mail.com"
-                               required>
-
-                        <label for="regPhone">
-                            Phone number
-                        </label>
-
-                        <input id="regPhone"
-                               type="tel"
-                               maxlength="30"
-                               placeholder="+7 700 000 00 00"
-                               required>
-
-                        <label for="regPassword">
-                            Password
-                        </label>
-
-                        <input id="regPassword"
-                               type="password"
-                               minlength="8"
-                               maxlength="64"
-                               autocomplete="new-password"
-                               placeholder="At least 8 characters"
-                               required>
-
-                        <button type="submit">
-                            Create my account ♡
-                        </button>
-
-                    </form>
-
-                </div>
-
+                <button id="logoutButton" class="outline">Sign out</button>
             </div>
 
-            <div id="sessionPane" hidden>
+            <h3>My reservations</h3>
 
-                <div class="top">
+            <button id="refreshBookings" class="outline">
+                Refresh reservations
+            </button>
 
-                    <h2 id="dashboardTitle">My rental dashboard</h2>
-
-                    <button id="logout"
-                            class="secondary">
-                        Log out
-                    </button>
-
-                </div>
-
-                <div class="identity">
-
-                    <strong id="who"></strong>
-
-                    <span id="role"></span>
-
-                    <small id="expiry"></small>
-
-                </div>
-
-                <div class="top">
-
-                    <h3 id="reservationsTitle">My reservations</h3>
-
-                    <button id="refreshBookings"
-                            class="secondary">
-                        Refresh
-                    </button>
-
-                </div>
-
-                <div id="myBookings">
-                    No bookings yet.
-                </div>
-
-                <a id="dashboardCatalog" class="pill" href="#collection">
-                    Find another dress ♡
-                </a>
-
-            </div>
-
-            <div class="output">
-
-                <span id="httpStatus">Ready</span>
-
-                <p id="notice"
-                   aria-live="polite">
-                    Welcome to Belle & Bloom.
-                </p>
-
-            </div>
+            <div id="bookings"></div>
 
         </div>
+    </section>
+
+    <section id="adminPanel" class="section panel" hidden>
+
+        <div class="section-heading">
+            <span class="eyebrow">BELLE & BLOOM MANAGEMENT</span>
+            <h2>Admin Dashboard ♕</h2>
+        </div>
+
+        <div class="stats">
+            <article>
+                <span>👗</span>
+                <h2 id="statDresses">0</h2>
+                <p>Dresses</p>
+            </article>
+
+            <article>
+                <span>📅</span>
+                <h2 id="statBookings">0</h2>
+                <p>Reservations</p>
+            </article>
+
+            <article>
+                <span>💌</span>
+                <h2 id="statReviews">0</h2>
+                <p>Reviews</p>
+            </article>
+
+            <article>
+                <span>⭐</span>
+                <h2 id="statRating">0</h2>
+                <p>Average rating</p>
+            </article>
+        </div>
+
+        <form id="dressForm">
+            <h2 id="dressFormTitle">Add new dress</h2>
+
+            <input id="editDressId" type="hidden">
+
+            <label>Dress name</label>
+            <input id="dressName" maxlength="150" required>
+
+            <label>Category</label>
+            <select id="dressCategory">
+                <option>Ball gowns</option>
+                <option>Evening</option>
+                <option>Bridal</option>
+            </select>
+
+            <label>Color</label>
+            <input id="dressColor" required>
+
+            <label>Price (₸)</label>
+            <input id="dressPrice" type="number" min="1" required>
+
+            <label>Available sizes</label>
+            <input id="dressSizes" placeholder="XS S M L" required>
+
+            <label>Image path</label>
+            <input id="dressImage"
+                   placeholder="/images/dress-16.jpg" required>
+
+            <label>Description</label>
+            <textarea id="dressDescription" maxlength="2000"></textarea>
+
+            <button type="submit">Save dress ♡</button>
+            <button id="cancelEdit" type="button" class="outline">
+                Clear form
+            </button>
+        </form>
+
+        <h2>Manage collection</h2>
+        <div id="adminDressList"></div>
 
     </section>
 
 </main>
 
-<footer>
+<dialog id="bookingDialog">
+    <button class="close" data-close="bookingDialog">×</button>
 
-    <h2>♕ Belle & Bloom</h2>
-
-    <p>A little magic for every occasion.</p>
-
-    <p>Almaty, Kazakhstan</p>
-
-    <small>
-        Spring Boot · PostgreSQL · Secure JWT
-    </small>
-
-</footer>
-
-<dialog id="booking">
+    <h2 id="bookingTitle">Reserve your dress</h2>
 
     <form id="bookingForm">
 
-        <button type="button"
-                id="closeBooking"
-                class="close">
-            ×
-        </button>
+        <label>Size</label>
+        <select id="bookingSize" required></select>
 
-        <div id="bookingArt"></div>
+        <label>Pickup date</label>
+        <input id="pickup" type="date" required>
 
-        <h2 id="bookingName"></h2>
+        <label>Return date</label>
+        <input id="due" type="date" required>
+
+        <div id="customerEmailBox" hidden>
+            <label>Customer email</label>
+            <input id="customerEmail" type="email">
+        </div>
 
         <p id="bookingPrice"></p>
 
-        <div id="staffCustomerField" hidden>
-            <label for="staffCustomerEmail">Customer email (registered account)</label>
-            <input type="email" id="staffCustomerEmail" maxlength="100">
-        </div>
-        <label for="bookingSize">
-            Select your size
-        </label>
-
-        <select id="bookingSize" required></select>
-
-        <label for="bookingDate">
-            Pickup date
-        </label>
-
-        <input id="bookingDate"
-               type="date"
-               required>
-
-        <label for="returnDate">
-            Return date
-        </label>
-
-        <input id="returnDate"
-               type="date"
-               required>
-
-        <p class="muted">
-            Availability is checked when you reserve.
-        </p>
-
-        <button type="submit">
-            Confirm reservation ♡
-        </button>
+        <button type="submit">Confirm reservation ♡</button>
 
     </form>
-
 </dialog>
 
-<div id="toast" role="status"></div>
+<dialog id="reviewDialog">
+    <button class="close" data-close="reviewDialog">×</button>
 
-<script src="/app.js?v=20" defer></script>
+    <h2 id="reviewTitle">Customer reviews</h2>
+
+    <div id="reviewList"></div>
+
+    <form id="reviewForm">
+
+        <h3>Share your experience</h3>
+
+        <div id="starPicker" class="star-picker">
+            <button type="button" data-star="1">☆</button>
+            <button type="button" data-star="2">☆</button>
+            <button type="button" data-star="3">☆</button>
+            <button type="button" data-star="4">☆</button>
+            <button type="button" data-star="5">☆</button>
+        </div>
+
+        <textarea id="reviewComment" maxlength="1000"
+                  placeholder="Tell us about your dress..." required></textarea>
+
+        <button type="submit">Publish review ♡</button>
+
+    </form>
+</dialog>
+
+<dialog id="compareDialog">
+    <button class="close" data-close="compareDialog">×</button>
+    <h2>Compare your favorites</h2>
+    <div id="compareResults"></div>
+</dialog>
+
+<button id="compareButton" class="floating-button" hidden>
+    Compare (<span id="compareCount">0</span>/2)
+</button>
+
+<div id="toast" role="status" hidden></div>
+
+<footer>
+    <h2>Belle & Bloom ♕</h2>
+    <p>Every girl deserves her fairytale.</p>
+    <p>Luxury Dress Rental · Kazakhstan</p>
+    <small>© 2026 Belle & Bloom</small>
+</footer>
 
 </body>
 </html>

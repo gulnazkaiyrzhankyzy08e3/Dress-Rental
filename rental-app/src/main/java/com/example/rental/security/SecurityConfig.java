@@ -8,9 +8,10 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.security.provisioning.UserDetailsManager;
+
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
@@ -24,7 +25,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 
 import org.springframework.security.core.userdetails.*;
+import org.springframework.security.provisioning.UserDetailsManager;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.provisioning.JdbcUserDetailsManager;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -48,39 +51,79 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    // DEV USERS
+
     @Bean
     @Profile("dev")
     UserDetailsManager devUsers(
             PasswordEncoder encoder,
-            @Value("${CSS_STAFF_USERNAME}") String staff,
-            @Value("${CSS_STAFF_PASSWORD}") String staffPassword,
-            @Value("${CSS_MANAGER_USERNAME}") String manager,
-            @Value("${CSS_MANAGER_PASSWORD}") String managerPassword
-    ) {
-        return new InMemoryUserDetailsManager(
-                User.withUsername(staff)
-                        .password(encoder.encode(staffPassword))
-                        .roles("STAFF")
-                        .build(),
 
-                User.withUsername(manager)
-                        .password(encoder.encode(managerPassword))
-                        .roles("MANAGER")
-                        .build()
-        );
+            @Value("${CSS_STAFF_USERNAME}")
+            String staff,
+
+            @Value("${CSS_STAFF_PASSWORD}")
+            String staffPassword,
+
+            @Value("${CSS_MANAGER_USERNAME}")
+            String manager,
+
+            @Value("${CSS_MANAGER_PASSWORD}")
+            String managerPassword,
+
+            @Value("${CSS_ADMIN_USERNAME:}")
+            String admin,
+
+            @Value("${CSS_ADMIN_PASSWORD:}")
+            String adminPassword
+    ) {
+
+        InMemoryUserDetailsManager users =
+                new InMemoryUserDetailsManager(
+
+                        User.withUsername(staff)
+                                .password(encoder.encode(staffPassword))
+                                .roles("STAFF")
+                                .build(),
+
+                        User.withUsername(manager)
+                                .password(encoder.encode(managerPassword))
+                                .roles("MANAGER")
+                                .build()
+                );
+
+        // Optional admin account
+
+        if (!admin.isBlank() && !adminPassword.isBlank()) {
+
+            users.createUser(
+                    User.withUsername(admin)
+                            .password(encoder.encode(adminPassword))
+                            .roles("ADMIN")
+                            .build()
+            );
+        }
+
+        return users;
     }
+
+    // PRODUCTION USERS
 
     @Bean
     @Profile("!dev")
-    UserDetailsManager productionUsers() {
-        return new InMemoryUserDetailsManager();
+    UserDetailsManager productionUsers(
+            DataSource dataSource
+    ) {
+        return new JdbcUserDetailsManager(dataSource);
     }
+
+    // AUTHENTICATION
 
     @Bean
     AuthenticationManager authenticationManager(
             UserDetailsService users,
             PasswordEncoder encoder
     ) {
+
         DaoAuthenticationProvider provider =
                 new DaoAuthenticationProvider();
 
@@ -90,14 +133,18 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 
+    // JWT SECRET
+
     @Bean
     SecretKey jwtKey(
             @Value("${app.jwt.secret}") String secret
     ) {
+
         byte[] bytes =
                 secret.getBytes(StandardCharsets.UTF_8);
 
         if (bytes.length < 32) {
+
             throw new IllegalArgumentException(
                     "JWT secret must contain at least 32 UTF-8 bytes"
             );
@@ -111,6 +158,7 @@ public class SecurityConfig {
 
     @Bean
     JwtEncoder jwtEncoder(SecretKey key) {
+
         return new NimbusJwtEncoder(
                 new ImmutableSecret<>(key)
         );
@@ -118,6 +166,7 @@ public class SecurityConfig {
 
     @Bean
     JwtDecoder jwtDecoder(SecretKey key) {
+
         NimbusJwtDecoder decoder =
                 NimbusJwtDecoder.withSecretKey(key)
                         .macAlgorithm(MacAlgorithm.HS256)
@@ -131,6 +180,8 @@ public class SecurityConfig {
 
         return decoder;
     }
+
+    // JWT ROLES
 
     @Bean
     JwtAuthenticationConverter rolesFromToken() {
@@ -148,6 +199,8 @@ public class SecurityConfig {
 
         return converter;
     }
+
+    // JSON ERROR RESPONSE
 
     private static void writeError(
             HttpServletRequest request,
@@ -170,6 +223,7 @@ public class SecurityConfig {
 
         mapper.writeValue(
                 response.getOutputStream(),
+
                 new ApiError(
                         code,
                         message,
@@ -177,6 +231,8 @@ public class SecurityConfig {
                 )
         );
     }
+
+    // SECURITY FILTER CHAIN
 
     @Bean
     SecurityFilterChain api(
@@ -208,6 +264,8 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(r -> r
 
+                        // PUBLIC FRONTEND
+
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/",
@@ -222,10 +280,14 @@ public class SecurityConfig {
                                 DispatcherType.ERROR
                         ).permitAll()
 
+                        // AUTHENTICATION
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/auth/login"
                         ).permitAll()
+
+                        // ACTUATOR
 
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -235,6 +297,8 @@ public class SecurityConfig {
                                 "/actuator/heapdump"
                         ).permitAll()
 
+                        // SWAGGER
+
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
@@ -242,32 +306,89 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
+                        // ADMIN PANEL
+
+                        .requestMatchers(
+                                "/api/v1/admin/**"
+                        ).hasRole("ADMIN")
+
+                        // PUBLIC DRESS CATALOG
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/dresses",
+                                "/api/v1/dresses/*/reviews"
+                        ).permitAll()
+
+                        // CUSTOMER REVIEWS
+
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/api/v1/rentals/*/complete"
-                        ).hasRole("STAFF")
+                                "/api/v1/dresses/*/reviews"
+                        ).hasRole("CUSTOMER")
+
+                        // CUSTOMER FAVORITES
+
+                        .requestMatchers(
+                                "/api/v1/favorites",
+                                "/api/v1/favorites/**"
+                        ).hasRole("CUSTOMER")
+
+                        // START RENTAL
 
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/rentals/*/start"
-                        ).hasRole("STAFF")
+                        ).hasAnyRole(
+                                "STAFF",
+                                "ADMIN"
+                        )
+
+                        // COMPLETE RENTAL
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/rentals/*/complete"
+                        ).hasAnyRole(
+                                "STAFF",
+                                "ADMIN"
+                        )
+
+                        // CUSTOMER RETURN
 
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/customer/bookings/*/return"
                         ).hasRole("CUSTOMER")
 
+                        // USER PROFILE
+
                         .requestMatchers(
-                                "/api/v1/customer/**",
                                 "/api/me"
                         ).hasAnyRole(
                                 "CUSTOMER",
-                                "STAFF"
+                                "STAFF",
+                                "ADMIN"
                         )
+
+                        // CUSTOMER BOOKINGS
+
+                        .requestMatchers(
+                                "/api/v1/customer/**"
+                        ).hasAnyRole(
+                                "CUSTOMER",
+                                "STAFF",
+                                "ADMIN"
+                        )
+
+                        // OTHER RENTAL API
 
                         .requestMatchers(
                                 "/api/v1/**"
-                        ).hasRole("STAFF")
+                        ).hasAnyRole(
+                                "STAFF",
+                                "ADMIN"
+                        )
 
                         .anyRequest().denyAll()
                 )
@@ -290,11 +411,13 @@ public class SecurityConfig {
                 )
 
                 .oauth2ResourceServer(o -> o
+
                         .jwt(j ->
                                 j.jwtAuthenticationConverter(
                                         rolesFromToken()
                                 )
                         )
+
                         .authenticationEntryPoint(unauth)
                         .accessDeniedHandler(forbidden)
                 )
