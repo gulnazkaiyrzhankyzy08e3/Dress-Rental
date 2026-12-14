@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: ${CSS_DB_URL:jdbc:postgresql://127.0.0.1:5433/css}
+    username: ${CSS_DB_USER:css}
+    password: ${CSS_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+app:
+  downstream:
+    base-url: http://localhost:9090
+    timeout: 2s
+
+  jwt:
+    secret: ${CSS_JWT_SECRET}

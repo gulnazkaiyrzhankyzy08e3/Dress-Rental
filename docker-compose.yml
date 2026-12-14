@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: dress-rental-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: css
+      POSTGRES_USER: css
+      POSTGRES_PASSWORD: ${CSS_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U css -d css"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: dress-rental-app
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,init-users
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/css
+      SPRING_DATASOURCE_USERNAME: css
+      SPRING_DATASOURCE_PASSWORD: ${CSS_DB_PASSWORD}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+
+      CSS_DB_URL: jdbc:postgresql://postgres:5432/css
+      CSS_DB_USER: css
+      CSS_DB_PASSWORD: ${CSS_DB_PASSWORD}
+
+      CSS_JWT_SECRET: ${CSS_JWT_SECRET}
+      CSS_STAFF_USERNAME: staff
+      CSS_STAFF_PASSWORD: ${CSS_STAFF_PASSWORD}
+
+      CSS_DOWNSTREAM_BASE_URL: http://host.docker.internal:9090
+      CSS_DOWNSTREAM_TIMEOUT: 2s
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
