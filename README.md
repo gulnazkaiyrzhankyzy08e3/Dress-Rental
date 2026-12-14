@@ -1,187 +1,406 @@
-# Dress Rental — Corporate Development
 
-**Course:** CSS-3008 Corporate Development
+# Belle Bloom — Dress Rental
 
-**Lab:** Lab 6 — Integrations, Docker, CI and Freeze
+**Course:** CSS-3008 Corporate Development  
+**University:** Narxoz University  
+**Team:** Gulnaz, Aruzhan, Nargiza
 
-## Project Overview
+## Product
 
-Dress Rental is a clothing rental management application built with Java 21, Spring Boot and PostgreSQL.
+We build Belle Bloom Dress Rental.
 
-## Rental Statuses
+Belle Bloom is an online dress rental application.
+Customers can register, choose dresses, book dresses,
+add favorites, write reviews and request returns.
 
-- BOOKED — a dress is booked.
-- RENTED — a dress is rented.
-- RETURNED — a dress is returned.
+Staff manage customer bookings and rental statuses.
+Administrators manage the dress catalog.
+
+## Core item
+
+The core item is Rental.
+
+People track dress rentals from booking to return.
+
+Each rental has:
+
+- UUID
+- Business key
+- Title
+- Status
+- Creation date
+
+## Status table
+
+| From | To | Allowed |
+|---|---|---|
+| BOOKED | RENTED | Yes |
+| RENTED | RETURNED | Yes |
+| BOOKED | RETURNED | No |
+| RETURNED | BOOKED | No |
+
+## Forbidden — why
+
+- BOOKED → RETURNED: A customer cannot return a dress before receiving it.
+- RETURNED → BOOKED: A completed rental cannot be reopened. A new booking must be created.
+
+## Technology Stack
+
+- Java 21
+- Maven
+- Spring Boot 3.4.5
+- Spring Security
+- JWT HS256
+- BCrypt
+- PostgreSQL 16
+- JPA and Hibernate
+- Flyway
+- REST API
+- Swagger / OpenAPI
+- Spring Boot Actuator
+- HTML, CSS and JavaScript
+- JUnit 5
+- Mockito
+- RestClient
+- Docker and Docker Compose
+- GitHub Actions
+- Render
+
+## Architecture
+
+The application is a modular monolith with two Maven modules.
+
+### rental-domain
+
+Contains business logic:
+
+- RentalId
+- RentalStatus
+- RentalPolicy
+- RentalRule
+- TransitionRule
+- StopFactorRule
+- RentalNotifier
+- Domain exceptions
+
+The domain module is independent of Spring Boot and JPA.
+
+### rental-app
+
+Contains application infrastructure:
+
+- REST controllers
+- Services
+- Security configuration
+- JWT authentication
+- JPA persistence
+- Database migrations
+- Downstream HTTP client
+- Frontend
+
+The application uses one PostgreSQL database.
+
+The notification component could become an independent service in the future.
 
 ## Security
 
-The application uses JWT authentication and two roles:
+The application uses JWT authentication and BCrypt password hashing.
 
-- STAFF
-- MANAGER
+### Roles
+
+| Role | Permissions |
+|---|---|
+| CUSTOMER | Register, book dresses, view own bookings, request returns, add favorites and reviews |
+| STAFF | Manage bookings, hand over dresses and confirm returns |
+| ADMIN | Manage the dress catalog and administrative functions |
+
+The current application implements three roles.
+
+JWT configuration:
+
+- Algorithm: HS256
+- Token type: Bearer
+- Expiration: 900 seconds (15 minutes)
+- Stateless authentication
+- Role-based authorization
+- Password hashing with BCrypt
 
 Production secrets are provided through environment variables.
+
+## REST API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /api/v1/auth/login | Login |
+| GET | /api/me | Current user |
+| POST | /api/v1/rentals | Create rental |
+| GET | /api/v1/rentals/{id} | Find rental |
+| POST | /api/v1/rentals/{id}/start | Start rental |
+| POST | /api/v1/rentals/{id}/complete | Complete rental |
+| GET | /api/v1/dresses | Dress catalog |
+
+### HTTP Status Codes
+
+| Code | Meaning |
+|---|---|
+| 200 | Success |
+| 201 | Created |
+| 400 | Validation error |
+| 401 | Unauthenticated |
+| 403 | Forbidden |
+| 404 | Not found |
+| 409 | Duplicate or conflict |
+| 500 | Internal server error |
+
+API errors use the following structure:
+
+```json
+{
+  "code": "FORBIDDEN",
+  "message": "not allowed for your role",
+  "correlationId": "rental-4421"
+}
+```
+
+## Database
+
+PostgreSQL is used as the main database.
+
+Flyway manages database migrations.
+
+- V1 — Rental table
+- V2 — Users and authorities
+- V3 — User constraints
+- V4 — Customer tables
+- V5 — Customer role
+- V6 — Password reset table
+- V7 — Remove legacy manager role
+- V8 — Dress catalog, reviews and favorites
+- V9 — Admin role
+
+Hibernate uses ddl-auto: validate.
+
+The database uses UUID, primary keys, foreign keys,
+UNIQUE constraints and CHECK constraints.
 
 ## Downstream
 
-The application sends POST /notifications after the BOOKED to RENTED transition commits.
+The application sends POST /notifications after
+the BOOKED to RENTED transition commits.
 
 The notification is a side effect after commit.
 
-If the downstream service times out, returns HTTP 429, HTTP 5xx or rejects the request with another HTTP 4xx status, the rental remains RENTED and the API returns HTTP 200.
+| Downstream result | Rental status | API response |
+|---|---|---|
+| Success | RENTED | 200 |
+| Timeout | RENTED | 200 |
+| HTTP 429 | RENTED | 200 |
+| HTTP 5xx | RENTED | 200 |
+| Other HTTP 4xx | RENTED | 200 |
 
-A repeated start request for an already RENTED rental does not send another notification.
+The application uses RestClient.
 
-The POST request is attempted once.
+- Connect timeout: 2 seconds
+- Read timeout: 2 seconds
+- Timeout test: 200 milliseconds
+- One notification attempt
+- No retry loop
 
-Connect timeout: 2 seconds.
-
-Read timeout: 2 seconds.
-
-The socket timeout test uses 200 milliseconds.
-
-No read to retry.
+A repeated start request for an already RENTED rental
+does not send another notification.
 
 ## Correlation ID
 
-The same X-Correlation-Id is used in the request, response, error body, outbound request and application logs.
+The application uses X-Correlation-Id to track requests.
 
-Invalid or missing correlation IDs are replaced with a generated UUID.
+The correlation ID is included in:
 
-## Observability
+- HTTP request headers
+- HTTP response headers
+- API error responses
+- Outbound HTTP requests
+- Application logs
 
-The application uses logs and in-process metrics.
+Invalid or missing correlation IDs are replaced with a UUID.
 
-Passwords, personal data and JWT tokens are not included in downstream failure logs.
+## Configuration
 
-Only health and info actuator endpoints are exposed.
+The application supports dev and prod profiles.
+
+Production environment variables:
+
+- SPRING_PROFILES_ACTIVE
+- CSS_DB_URL
+- CSS_DB_USER
+- CSS_DB_PASSWORD
+- CSS_JWT_SECRET
+- CSS_STAFF_USERNAME
+- CSS_STAFF_PASSWORD
+- CSS_ADMIN_USERNAME
+- CSS_ADMIN_PASSWORD
+- CSS_DOWNSTREAM_BASE_URL
+- CSS_DOWNSTREAM_TIMEOUT
+
+Production passwords and JWT secrets must not be
+committed to Git.
 
 ## Testing
 
-Run:
+The project includes:
 
-`mvn -q verify`
+- Domain policy tests
+- Rental ID validation tests
+- Mockito tests
+- Transaction rollback tests
+- Duplicate rental tests
+- REST controller tests
+- JWT tests
+- Downstream timeout tests
+- Correlation ID tests
+
+Run all tests:
+
+```bash
+mvn clean verify
+```
+
+## Local Development
+
+Start the PostgreSQL container:
+
+```bash
+docker compose up -d postgres
+```
+
+Configure IntelliJ environment variables.
+
+Local database URL:
+
+```text
+jdbc:postgresql://localhost:5433/css
+```
+
+Run Application.java using the dev profile.
+
+Local application:
+
+http://localhost:8080
+
+Local Swagger:
+
+http://localhost:8080/swagger-ui.html
 
 ## Docker
 
-Build the image:
+Build the Docker image:
 
-`docker build -t dress-rental:local .`
+```bash
+docker build -t dress-rental:local .
+```
 
-Run the container in PowerShell:
+After configuring the required environment variables,
+start the application and database:
 
-`$secret = Read-Host "Enter JWT secret"`
+```bash
+docker compose up -d --build
+```
 
-`docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=prod -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/css -e CSS_DB_USER=css -e CSS_DB_PASSWORD=css -e "CSS_JWT_SECRET=$secret" -e CSS_DOWNSTREAM_BASE_URL=http://host.docker.internal:9090 dress-rental:local`
+Check containers:
 
-## Local Health Check
+```bash
+docker ps
+```
 
-Expected results:
+Docker application:
 
-| Endpoint | HTTP Status |
+http://localhost:8081
+
+## Actuator
+
+Expected health response:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+| Endpoint | Expected HTTP status |
 |---|---|
 | /actuator/health | 200 |
+| /actuator/info | 200 |
 | /actuator/env | 404 |
-| /actuator/metrics | 404 |
 | /actuator/heapdump | 404 |
-
-Expected health response: {"status":"UP"}
+| /actuator/metrics | 404 |
 
 ## Continuous Integration
 
-GitHub Actions runs Maven verify with Java 21 and PostgreSQL 16.Dress Rental — Corporate Development
-Course: CSS-3008 Corporate Development
+GitHub Actions is configured in:
 
-Lab: Lab 6 — Integrations, Docker, CI and Freeze
+.github/workflows/ci.yml
 
-Project Overview
-Dress Rental is a clothing rental management application built with Java 21, Spring Boot and PostgreSQL.
+The verify job uses:
 
-Rental Statuses
-BOOKED — a dress is booked.
-RENTED — a dress is rented.
-RETURNED — a dress is returned.
-Security
-The application uses JWT authentication and two roles:
+- Ubuntu
+- Temurin Java 21
+- PostgreSQL 16
+- Maven
 
-CUSTOMER — junior: register, book, view own bookings, request return.
-STAFF — senior: book for a registered customer, view all bookings, hand over and confirm return.
-V7 disables legacy manager-only accounts and removes their role without deleting rental records.
+The workflow runs on push and pull request events.
 
-Production secrets are provided through environment variables.
+Verification command:
 
-Downstream
-The application sends POST /notifications after the BOOKED to RENTED transition commits.
+```bash
+mvn -B -ntp verify
+```
 
-The notification is a side effect after commit.
+## Continuous Deployment
 
-If the downstream service times out, returns HTTP 429, HTTP 5xx or rejects the request with another HTTP 4xx status, the rental remains RENTED and the API returns HTTP 200.
+The deployment job depends on the verify job.
 
-A repeated start request for an already RENTED rental does not send another notification.
+Deployment is configured to run only after successful
+verification and a push to the main branch.
 
-The POST request is attempted once.
+The Render deployment hook is stored in the
+RENDER_DEPLOY_HOOK GitHub secret.
 
-Connect timeout: 2 seconds.
+## Production Deployment
 
-Read timeout: 2 seconds.
+Hosting platform: Render
 
-The socket timeout test uses 200 milliseconds.
+Application: Docker Web Service
 
-No read to retry.
+Database: PostgreSQL
 
-Correlation ID
-The same X-Correlation-Id is used in the request, response, error body, outbound request and application logs.
+Profile: prod
 
-Invalid or missing correlation IDs are replaced with a generated UUID.
+Frontend:
 
-Observability
-The application uses logs and in-process metrics.
+https://belle-bloom-rental.onrender.com
 
-Passwords, personal data and JWT tokens are not included in downstream failure logs.
+Swagger:
 
-Only health and info actuator endpoints are exposed.
+https://belle-bloom-rental.onrender.com/swagger-ui.html
 
-Testing
-Run:
+Health:
 
-mvn -q verify
+https://belle-bloom-rental.onrender.com/actuator/health
 
-Docker
-Build the image:
+Database creation date: TO BE CONFIRMED
 
-docker build -t dress-rental:local .
-
-Run the container in PowerShell:
-
-$secret = Read-Host "Enter JWT secret"
-
-docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=prod -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/css -e CSS_DB_USER=css -e CSS_DB_PASSWORD=css -e "CSS_JWT_SECRET=$secret" -e CSS_DOWNSTREAM_BASE_URL=http://host.docker.internal:9090 dress-rental:local
-
-Local Health Check
-Expected results:
-
-Endpoint	HTTP Status
-/actuator/health	200
-/actuator/env	404
-/actuator/metrics	404
-/actuator/heapdump	404
-Expected health response: {"status":"UP"}
-
-Continuous Integration
-GitHub Actions runs Maven verify with Java 21 and PostgreSQL 16.
-
-There is no deployment job.
-
-Green Actions run URL: PENDING
-
-Freeze
-After local health and CI verification succeed, only bug fixes and documentation updates are allowed until the final defense.
-
-There is no deployment job.
-
-Green Actions run URL: PENDING
+Successful CI run URL: TO BE CONFIRMED
 
 ## Freeze
 
-After local health and CI verification succeed, only bug fixes and documentation updates are allowed until the final defense.
+After successful public health checks and CI verification,
+only bug fixes, documentation updates and necessary
+configuration fixes are allowed until the final defense.
+
+## Conclusion
+
+Belle Bloom Dress Rental provides an online platform
+for dress booking and rental management.
+
+The project demonstrates Java domain modeling,
+Spring Boot, database management, REST API,
+security, testing, integration and deployment.
