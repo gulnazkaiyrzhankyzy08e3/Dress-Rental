@@ -1,0 +1,13 @@
+
+target
+**/target
+.git
+.idea
+**/.idea
+.env
+.env.*
+**/.env
+**/.env.*
+*.md
+*.iml
+**/*.iml

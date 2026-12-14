@@ -1,0 +1,64 @@
+
+name: Dress Rental CI/CD
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rental
+          POSTGRES_USER: css
+          POSTGRES_PASSWORD: css
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U css -d rental"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Maven Verify
+        env:
+          SPRING_PROFILES_ACTIVE: dev
+          CSS_DB_URL: jdbc:postgresql://localhost:5432/rental
+          CSS_DB_USER: css
+          CSS_DB_PASSWORD: css
+          CSS_JWT_SECRET: ${{ secrets.CSS_JWT_SECRET }}
+          CSS_MANAGER_USERNAME: manager
+          CSS_MANAGER_PASSWORD: ci-test-manager-password
+          CSS_STAFF_USERNAME: staff
+          CSS_STAFF_PASSWORD: ci-test-staff-password
+        run: mvn -B -ntp verify
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Deploy to Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          curl --fail --silent --show-error \
+            --request POST "$RENDER_DEPLOY_HOOK" \
+            --output /dev/null

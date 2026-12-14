@@ -1,0 +1,344 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>My Account — Belle & Bloom</title>
+
+    <link rel="stylesheet" href="/style.css?v=30">
+    <script src="/app.js?v=30" defer></script>
+</head>
+
+<body class="dashboard-page customer-page"
+      data-page="customer">
+
+<!-- HEADER -->
+
+<header class="header">
+
+    <div class="header-container">
+
+        <a href="/index.html" class="logo">
+
+            <span class="logo-crown">♕</span>
+
+            <span class="logo-text">
+                Belle & Bloom
+                <small>DRESS RENTAL</small>
+            </span>
+
+        </a>
+
+        <nav class="navigation">
+
+            <a href="/index.html">
+                Home
+            </a>
+
+            <a href="/collection.html">
+                Collection
+            </a>
+
+            <a href="/customer.html" class="active">
+                My Account
+            </a>
+
+        </nav>
+
+        <div class="header-actions">
+
+            <button type="button"
+                    id="logoutButton"
+                    class="btn btn-outline">
+
+                Logout
+
+            </button>
+
+        </div>
+
+    </div>
+
+</header>
+
+<!-- MAIN -->
+
+<main class="dashboard-main"
+      id="dashboard"
+      hidden>
+
+    <!-- CUSTOMER HEADER -->
+
+    <section class="dashboard-heading">
+
+        <div>
+
+            <span class="eyebrow">
+                BELLE & BLOOM
+            </span>
+
+            <h1>My Account</h1>
+
+            <p>
+                Welcome,
+                <strong id="userInfo">Customer</strong>
+            </p>
+
+        </div>
+
+        <a href="/collection.html"
+           class="btn btn-primary">
+
+            Choose a dress →
+
+        </a>
+
+    </section>
+
+    <!-- RESERVATIONS -->
+
+    <section class="dashboard-panel">
+
+        <div class="panel-heading">
+
+            <div>
+
+                <h2>My reservations</h2>
+
+                <p>View and manage your bookings.</p>
+
+            </div>
+
+            <button type="button"
+                    id="refreshBookings"
+                    class="btn btn-outline">
+
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="16"
+                     height="16"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+
+                    <path d="M20 7v5h-5"/>
+
+                    <path d="M4 17v-5h5"/>
+
+                    <path d="M6 7a8 8 0 0 1 14 5"/>
+
+                    <path d="M18 17a8 8 0 0 1-14-5"/>
+
+                </svg>
+
+                Refresh
+
+            </button>
+
+        </div>
+
+        <!-- LOADING -->
+
+        <div id="bookingsLoading"
+             class="loading-state">
+
+            <span class="loading-spinner"></span>
+
+            <p>Loading your reservations...</p>
+
+        </div>
+
+        <!-- RESERVATION CARDS -->
+
+        <div id="bookings"
+             class="reservation-list">
+
+            <!-- Reservations are loaded
+                 from the database by app.js -->
+
+        </div>
+
+        <!-- EMPTY STATE -->
+
+        <div id="bookingsEmpty"
+             class="empty-state"
+             hidden>
+
+            <div class="empty-icon">
+
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="42"
+                     height="42"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.2"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+
+                    <rect x="4"
+                          y="5"
+                          width="16"
+                          height="16"
+                          rx="2"/>
+
+                    <path d="M8 3v4M16 3v4M4 10h16"/>
+
+                </svg>
+
+            </div>
+
+            <h3>No reservations yet</h3>
+
+            <p>
+                Choose your perfect dress
+                from our collection.
+            </p>
+
+            <a href="/collection.html"
+               class="btn btn-primary">
+
+                Explore Collection
+
+            </a>
+
+        </div>
+
+        <!-- ERROR -->
+
+        <div id="bookingsError"
+             class="error-state"
+             role="alert"
+             hidden>
+
+            <p>Unable to load your reservations.</p>
+
+            <button type="button"
+                    id="retryBookings"
+                    class="btn btn-outline">
+
+                Try again
+
+            </button>
+
+        </div>
+
+    </section>
+
+</main>
+
+<!-- RETURN CONFIRMATION -->
+
+<dialog id="returnDialog" class="modal">
+
+    <button type="button"
+            class="modal-close"
+            data-close="returnDialog"
+            aria-label="Close">
+
+        ×
+
+    </button>
+
+    <div class="modal-heading">
+
+        <span class="modal-crown">♕</span>
+
+        <h2>Return your dress</h2>
+
+        <p>
+            Send a return request to our staff.
+        </p>
+
+    </div>
+
+    <div class="return-preview">
+
+        <h3 id="returnDressName">
+            Selected dress
+        </h3>
+
+        <p>
+            Your rental will be completed
+            after staff accepts the dress.
+        </p>
+
+    </div>
+
+    <div id="returnError"
+         class="form-error"
+         role="alert"
+         hidden>
+    </div>
+
+    <div class="modal-actions">
+
+        <button type="button"
+                class="btn btn-outline"
+                data-close="returnDialog">
+
+            Cancel
+
+        </button>
+
+        <button type="button"
+                id="confirmReturn"
+                class="btn btn-primary">
+
+            Request return
+
+        </button>
+
+    </div>
+
+</dialog>
+
+<!-- FOOTER -->
+
+<footer class="footer dashboard-footer">
+
+    <div class="footer-container">
+
+        <div class="footer-brand">
+
+            <span class="footer-crown">♕</span>
+
+            <h3>Belle & Bloom</h3>
+
+            <p>Dress Rental · Almaty</p>
+
+        </div>
+
+        <div class="footer-navigation">
+
+            <a href="/index.html">Home</a>
+
+            <a href="/collection.html">Collection</a>
+
+        </div>
+
+        <div class="footer-copyright">
+
+            © 2026 Belle & Bloom.
+            All rights reserved.
+
+        </div>
+
+    </div>
+
+</footer>
+
+<div id="toast"
+     class="toast"
+     role="status"
+     hidden>
+</div>
+
+</body>
+</html>

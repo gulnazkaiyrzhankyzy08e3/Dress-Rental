@@ -1,0 +1,246 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Sign In — Belle & Bloom</title>
+
+    <link rel="stylesheet" href="/style.css?v=30">
+    <script src="/app.js?v=30" defer></script>
+</head>
+
+<body class="auth-page login-page" data-page="login">
+
+<!-- HEADER -->
+
+<header class="header">
+
+    <div class="header-container">
+
+        <a href="/index.html" class="logo">
+
+            <span class="logo-crown">♕</span>
+
+            <span class="logo-text">
+                Belle & Bloom
+                <small>DRESS RENTAL</small>
+            </span>
+
+        </a>
+
+        <nav class="navigation">
+
+            <a href="/index.html">Home</a>
+
+            <a href="/collection.html">Collection</a>
+
+        </nav>
+
+        <div class="header-actions">
+
+            <a href="/register.html"
+               class="btn btn-primary">
+
+                Register
+
+            </a>
+
+        </div>
+
+    </div>
+
+</header>
+
+<!-- LOGIN -->
+
+<main class="auth-main">
+
+    <section class="auth-layout">
+
+        <!-- LEFT IMAGE -->
+
+        <div class="auth-image">
+
+            <img src="/images/dress-1.jpg"
+                 alt="Belle and Bloom princess dress">
+
+            <div class="auth-image-overlay"></div>
+
+            <div class="auth-image-content">
+
+                <span>✧ ♕ ✧</span>
+
+                <h2>Your fairytale awaits.</h2>
+
+                <p>Belle & Bloom</p>
+
+            </div>
+
+        </div>
+
+        <!-- LOGIN FORM -->
+
+        <div class="auth-content">
+
+            <div class="auth-form-container">
+
+                <div class="auth-heading">
+
+                    <span class="auth-crown">♕</span>
+
+                    <h1>Welcome back</h1>
+
+                    <p>Sign in to your account.</p>
+
+                </div>
+
+                <form id="loginForm" class="form">
+
+                    <!-- USERNAME -->
+
+                    <div class="form-group">
+
+                        <label for="loginUsername">
+                            Email or username
+                        </label>
+
+                        <input type="text"
+                               id="loginUsername"
+                               name="username"
+                               placeholder="Enter your email or username"
+                               autocomplete="username"
+                               required>
+
+                    </div>
+
+                    <!-- PASSWORD -->
+
+                    <div class="form-group">
+
+                        <label for="loginPassword">
+                            Password
+                        </label>
+
+                        <div class="password-wrapper">
+
+                            <input type="password"
+                                   id="loginPassword"
+                                   name="password"
+                                   placeholder="Enter your password"
+                                   autocomplete="current-password"
+                                   required>
+
+                            <button type="button"
+                                    class="password-toggle"
+                                    data-toggle-password="loginPassword"
+                                    aria-label="Show password"
+                                    aria-pressed="false">
+
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="20"
+                                     height="20"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.5">
+
+                                    <path d="M2 12s3.5-7 10-7
+                                             10 7 10 7-3.5 7-10 7
+                                             S2 12 2 12Z"/>
+
+                                    <circle cx="12"
+                                            cy="12"
+                                            r="3"/>
+
+                                </svg>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ERROR -->
+
+                    <div id="loginError"
+                         class="form-error"
+                         role="alert"
+                         hidden>
+                    </div>
+
+                    <!-- SUBMIT -->
+
+                    <button type="submit"
+                            id="loginSubmit"
+                            class="btn btn-primary btn-full">
+
+                        Sign in
+
+                    </button>
+
+                </form>
+
+                <!-- REGISTER LINK -->
+
+                <div class="auth-switch">
+
+                    <p>
+                        Don't have an account?
+
+                        <a href="/register.html">
+                            Register
+                        </a>
+                    </p>
+
+                </div>
+
+                <a href="/collection.html"
+                   class="auth-back">
+
+                    ← Back to collection
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+<!-- FOOTER -->
+
+<footer class="footer auth-footer">
+
+    <div class="footer-container">
+
+        <div class="footer-brand">
+
+            <span class="footer-crown">♕</span>
+
+            <h3>Belle & Bloom</h3>
+
+            <p>Dress Rental · Almaty</p>
+
+        </div>
+
+        <div class="footer-copyright">
+
+            © 2026 Belle & Bloom.
+            All rights reserved.
+
+        </div>
+
+    </div>
+
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+
+</body>
+</html>

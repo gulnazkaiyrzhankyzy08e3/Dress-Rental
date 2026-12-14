@@ -1,0 +1,51 @@
+spring:
+  profiles:
+    default: dev
+
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    out-of-order: false
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+        exclude: env,heapdump
+  endpoint:
+    health:
+      show-details: never
+
+info:
+  app:
+    name: Clothing Rental
+    description: Clothing rental REST API
+
+springdoc:
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+
+    level: "%5p correlationId=%X{correlationId:-}"

@@ -1,0 +1,1039 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#fff5f8">
+
+    <title>Collection — Belle & Bloom</title>
+
+    <link rel="stylesheet" href="/style.css?v=31">
+
+    <script src="/app.js?v=31" defer></script>
+
+</head>
+
+<body class="collection-page" data-page="collection">
+
+<!-- ================= HEADER ================= -->
+
+<header class="header">
+
+    <div class="header-container">
+
+        <a href="/index.html" class="logo">
+
+            <span class="logo-crown">♕</span>
+
+            <span class="logo-text">
+
+                Belle & Bloom
+
+                <small>DRESS RENTAL</small>
+
+            </span>
+
+        </a>
+
+        <nav class="navigation">
+
+            <a href="/index.html">
+                Home
+            </a>
+
+            <a href="/collection.html" class="active">
+                Collection
+            </a>
+
+        </nav>
+
+        <div class="header-actions">
+
+            <!-- FAVORITES -->
+
+            <button type="button"
+                    id="favoritesButton"
+                    class="btn btn-outline favorites-nav"
+                    aria-pressed="false"
+                    aria-label="Show favorite dresses">
+
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="20"
+                     height="20"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0
+                             -7.78 0L12 5.67l-1.06-1.06
+                             a5.5 5.5 0 0 0-7.78 7.78
+                             l1.06 1.06L12 21.23
+                             l7.78-7.78 1.06-1.06
+                             a5.5 5.5 0 0 0 0-7.78z"/>
+
+                </svg>
+
+                <span>Favorites</span>
+
+                <span id="favoritesCount"
+                      class="favorites-count"
+                      hidden>
+                    0
+                </span>
+
+            </button>
+
+            <a href="/login.html"
+               class="btn btn-outline"
+               id="accountLink">
+
+                Sign in
+
+            </a>
+
+            <a href="/register.html"
+               class="btn btn-primary"
+               id="registerLink">
+
+                Register
+
+            </a>
+
+        </div>
+
+    </div>
+
+</header>
+
+
+<!-- ================= MAIN ================= -->
+
+<main class="collection-main">
+
+    <!-- COLLECTION TITLE -->
+
+    <section class="collection-heading">
+
+        <span class="eyebrow">
+            BELLE & BLOOM
+        </span>
+
+        <h1 id="collectionTitle">
+            Our Collection
+        </h1>
+
+        <div class="gold-decoration">
+            ── ✧ ──
+        </div>
+
+        <p id="collectionSubtitle">
+
+            Find the perfect dress for your special day.
+
+        </p>
+
+    </section>
+
+
+    <!-- ================= FILTERS ================= -->
+
+    <section class="collection-filters">
+
+        <!-- SEARCH -->
+
+        <div class="search-wrapper">
+
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="19"
+                 height="19"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.7"
+                 stroke-linecap="round">
+
+                <circle cx="11" cy="11" r="7"/>
+
+                <path d="m20 20-4-4"/>
+
+            </svg>
+
+            <input type="search"
+                   id="search"
+                   placeholder="Search dresses..."
+                   aria-label="Search dresses">
+
+        </div>
+
+
+        <!-- SIZE FILTER -->
+
+        <select id="sizeFilter"
+                aria-label="Filter by size">
+
+            <option value="">All sizes</option>
+
+            <option value="XS">XS</option>
+
+            <option value="S">S</option>
+
+            <option value="M">M</option>
+
+            <option value="L">L</option>
+
+            <option value="XL">XL</option>
+
+        </select>
+
+
+        <!-- RATING FILTER -->
+
+        <select id="ratingFilter"
+                aria-label="Filter by rating">
+
+            <option value="">
+                All ratings
+            </option>
+
+            <option value="4">
+                ★ 4 and above
+            </option>
+
+            <option value="3">
+                ★ 3 and above
+            </option>
+
+            <option value="2">
+                ★ 2 and above
+            </option>
+
+            <option value="1">
+                ★ 1 and above
+            </option>
+
+        </select>
+
+
+        <!-- SORTING -->
+
+        <select id="priceSort"
+                aria-label="Sort dresses">
+
+            <option value="">
+                Sort by
+            </option>
+
+            <option value="asc">
+                Price: low to high
+            </option>
+
+            <option value="desc">
+                Price: high to low
+            </option>
+
+            <option value="rating-desc">
+                Highest rated
+            </option>
+
+            <option value="rating-asc">
+                Lowest rated
+            </option>
+
+        </select>
+
+
+        <!-- RESET -->
+
+        <button type="button"
+                class="btn btn-outline"
+                id="resetFilters">
+
+            Reset
+
+        </button>
+
+    </section>
+
+
+    <!-- ================= CATALOG TOOLBAR ================= -->
+
+    <div class="catalog-toolbar">
+
+        <span id="dressCount"
+              aria-live="polite">
+
+            Loading dresses...
+
+        </span>
+
+        <button type="button"
+                id="showAllDresses"
+                class="btn btn-outline btn-sm"
+                hidden>
+
+            ← All dresses
+
+        </button>
+
+    </div>
+
+
+    <!-- ================= LOADING ================= -->
+
+    <div id="catalogLoading"
+         class="loading-state">
+
+        <span class="loading-spinner"></span>
+
+        <p>
+            Loading our collection...
+        </p>
+
+    </div>
+
+
+    <!-- ================= DRESS CATALOG ================= -->
+
+    <section id="catalog"
+             class="dress-grid"
+             aria-label="Dress collection">
+
+        <!--
+            Dress cards are generated by app.js.
+
+            Each card contains:
+
+            1. Dress photo
+            2. Favorite heart
+            3. Dress name
+            4. Average rating
+            5. Review count
+            6. Available sizes
+            7. Price per day
+            8. Read reviews button
+            9. Book now button
+
+            Data comes from PostgreSQL through
+            GET /api/v1/dresses
+        -->
+
+    </section>
+
+
+    <!-- ================= EMPTY CATALOG ================= -->
+
+    <div id="emptyState"
+         class="empty-state"
+         hidden>
+
+        <span class="empty-icon">
+            ♕
+        </span>
+
+        <h3>
+            No dresses found
+        </h3>
+
+        <p>
+            Try another search or filter.
+        </p>
+
+    </div>
+
+
+    <!-- ================= EMPTY FAVORITES ================= -->
+
+    <div id="favoritesEmpty"
+         class="empty-state favorites-empty"
+         hidden>
+
+        <span class="empty-icon">
+            ♡
+        </span>
+
+        <h3>
+            No favorites yet
+        </h3>
+
+        <p>
+            Tap the heart on a dress to save it here.
+        </p>
+
+        <button type="button"
+                id="browseAllDresses"
+                class="btn btn-primary">
+
+            Explore Collection
+
+        </button>
+
+    </div>
+
+
+    <!-- ================= CATALOG ERROR ================= -->
+
+    <div id="catalogError"
+         class="error-state"
+         role="alert"
+         hidden>
+
+        <p>
+            Unable to load the collection.
+        </p>
+
+        <button type="button"
+                id="retryCatalog"
+                class="btn btn-primary">
+
+            Try again
+
+        </button>
+
+    </div>
+
+</main>
+
+
+<!-- ================= REVIEWS DIALOG ================= -->
+
+<dialog id="reviewsDialog"
+        class="modal reviews-modal"
+        aria-labelledby="reviewsHeading">
+
+    <button type="button"
+            class="modal-close"
+            data-close="reviewsDialog"
+            aria-label="Close reviews">
+
+        ×
+
+    </button>
+
+
+    <!-- REVIEWS TITLE -->
+
+    <div class="modal-heading">
+
+        <span class="modal-crown">
+            ♕
+        </span>
+
+        <h2 id="reviewsHeading">
+            Customer reviews
+        </h2>
+
+        <p>
+            Discover what our customers think.
+        </p>
+
+    </div>
+
+
+    <!-- SELECTED DRESS -->
+
+    <div class="review-dress-preview">
+
+        <img id="reviewDressImage"
+             src="/images/dress-1.jpg"
+             alt="Selected dress">
+
+        <div class="review-dress-info">
+
+            <h3 id="reviewDressName">
+                Selected dress
+            </h3>
+
+            <div class="review-average">
+
+                <span id="reviewAverageStars"
+                      class="rating-stars"
+                      aria-hidden="true">
+
+                    ☆☆☆☆☆
+
+                </span>
+
+                <strong id="reviewAverage">
+                    No ratings yet
+                </strong>
+
+            </div>
+
+            <small id="reviewCount">
+                0 reviews
+            </small>
+
+        </div>
+
+    </div>
+
+
+    <!-- REVIEW LIST TITLE -->
+
+    <div class="reviews-section-heading">
+
+        <h3>
+            Reviews
+        </h3>
+
+    </div>
+
+
+    <!-- LOADING REVIEWS -->
+
+    <div id="reviewsLoading"
+         class="loading-state"
+         hidden>
+
+        <span class="loading-spinner"></span>
+
+        <p>
+            Loading reviews...
+        </p>
+
+    </div>
+
+
+    <!-- REVIEWS FROM DATABASE -->
+
+    <div id="reviewsList"
+         class="reviews-list"
+         aria-live="polite">
+
+        <!-- Reviews are generated by app.js -->
+
+    </div>
+
+
+    <!-- NO REVIEWS -->
+
+    <div id="reviewsEmpty"
+         class="reviews-empty"
+         hidden>
+
+        <span class="rating-stars">
+            ☆☆☆☆☆
+        </span>
+
+        <p>
+            No reviews yet.
+        </p>
+
+        <small>
+            Be the first to share your experience.
+        </small>
+
+    </div>
+
+
+    <!-- REVIEW LOAD ERROR -->
+
+    <div id="reviewsLoadError"
+         class="form-error"
+         role="alert"
+         hidden>
+
+    </div>
+
+
+    <!-- ================= WRITE REVIEW ================= -->
+
+    <section id="reviewFormSection"
+             class="review-form-section"
+             hidden>
+
+        <div class="reviews-section-heading">
+
+            <h3>
+                Write a review
+            </h3>
+
+            <p>
+                Share your experience with this dress.
+            </p>
+
+        </div>
+
+        <form id="reviewForm"
+              class="form">
+
+            <!-- SELECTED RATING -->
+
+            <input type="hidden"
+                   id="reviewRating"
+                   name="rating"
+                   value="0">
+
+
+            <!-- INTERACTIVE STARS -->
+
+            <div class="form-group">
+
+                <label id="ratingLabel">
+                    Your rating
+                </label>
+
+                <div id="ratingStars"
+                     class="star-picker"
+                     role="group"
+                     aria-labelledby="ratingLabel">
+
+                    <button type="button"
+                            class="star-button"
+                            data-rating="1"
+                            aria-label="1 star"
+                            aria-pressed="false">
+
+                        ☆
+
+                    </button>
+
+                    <button type="button"
+                            class="star-button"
+                            data-rating="2"
+                            aria-label="2 stars"
+                            aria-pressed="false">
+
+                        ☆
+
+                    </button>
+
+                    <button type="button"
+                            class="star-button"
+                            data-rating="3"
+                            aria-label="3 stars"
+                            aria-pressed="false">
+
+                        ☆
+
+                    </button>
+
+                    <button type="button"
+                            class="star-button"
+                            data-rating="4"
+                            aria-label="4 stars"
+                            aria-pressed="false">
+
+                        ☆
+
+                    </button>
+
+                    <button type="button"
+                            class="star-button"
+                            data-rating="5"
+                            aria-label="5 stars"
+                            aria-pressed="false">
+
+                        ☆
+
+                    </button>
+
+                </div>
+
+                <small id="ratingText"
+                       class="rating-text"
+                       aria-live="polite">
+
+                    Select your rating
+
+                </small>
+
+            </div>
+
+
+            <!-- COMMENT -->
+
+            <div class="form-group">
+
+                <label for="reviewComment">
+
+                    Your comment
+
+                </label>
+
+                <textarea id="reviewComment"
+                          name="comment"
+                          rows="4"
+                          maxlength="1000"
+                          placeholder="Tell us about your experience..."
+                          required></textarea>
+
+                <div class="review-comment-footer">
+
+                    <small>
+
+                        Share your honest opinion.
+
+                    </small>
+
+                    <small id="reviewCharacterCount">
+
+                        0 / 1000
+
+                    </small>
+
+                </div>
+
+            </div>
+
+
+            <!-- REVIEW ERROR -->
+
+            <div id="reviewError"
+                 class="form-error"
+                 role="alert"
+                 hidden>
+
+            </div>
+
+
+            <!-- SUBMIT REVIEW -->
+
+            <button type="submit"
+                    id="reviewSubmit"
+                    class="btn btn-primary btn-full">
+
+                Submit review
+
+            </button>
+
+        </form>
+
+    </section>
+
+
+    <!-- ================= GUEST REVIEW MESSAGE ================= -->
+
+    <div id="reviewGuestMessage"
+         class="review-guest-message"
+         hidden>
+
+        <span class="review-guest-icon">
+            ♡
+        </span>
+
+        <h3>
+            Want to leave a review?
+        </h3>
+
+        <p>
+            Create an account or sign in to share your opinion.
+        </p>
+
+        <div class="review-guest-actions">
+
+            <a href="/register.html"
+               class="btn btn-primary">
+
+                Register
+
+            </a>
+
+            <a href="/login.html"
+               class="btn btn-outline">
+
+                Sign in
+
+            </a>
+
+        </div>
+
+    </div>
+
+</dialog>
+
+
+<!-- ================= BOOKING DIALOG ================= -->
+
+<dialog id="bookingDialog"
+        class="modal"
+        aria-labelledby="bookingHeading">
+
+    <button type="button"
+            class="modal-close"
+            data-close="bookingDialog"
+            aria-label="Close">
+
+        ×
+
+    </button>
+
+    <div class="modal-heading">
+
+        <span class="modal-crown">
+            ♕
+        </span>
+
+        <h2 id="bookingHeading">
+            Book your dress
+        </h2>
+
+        <p>
+            Select your size and rental dates.
+        </p>
+
+    </div>
+
+
+    <!-- SELECTED DRESS -->
+
+    <div class="booking-preview">
+
+        <img id="bookingImage"
+             src="/images/dress-1.jpg"
+             alt="Selected dress">
+
+        <div class="booking-dress-info">
+
+            <h3 id="bookingTitle">
+                Selected dress
+            </h3>
+
+            <p id="bookingDressPrice">
+                0 ₸ / day
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- BOOKING FORM -->
+
+    <form id="bookingForm"
+          class="form">
+
+        <!-- SIZE -->
+
+        <div class="form-group">
+
+            <label for="bookingSize">
+                Dress size
+            </label>
+
+            <select id="bookingSize"
+                    required>
+
+                <option value="">
+                    Select size
+                </option>
+
+            </select>
+
+        </div>
+
+
+        <!-- DATES -->
+
+        <div class="form-row">
+
+            <div class="form-group">
+
+                <label for="pickup">
+                    Pickup date
+                </label>
+
+                <input type="date"
+                       id="pickup"
+                       required>
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="due">
+                    Return date
+                </label>
+
+                <input type="date"
+                       id="due"
+                       required>
+
+            </div>
+
+        </div>
+
+
+        <!-- CUSTOMER EMAIL: STAFF ONLY -->
+
+        <div class="form-group"
+             id="customerEmailBox"
+             hidden>
+
+            <label for="customerEmail">
+                Customer email
+            </label>
+
+            <input type="email"
+                   id="customerEmail"
+                   placeholder="customer@email.com">
+
+        </div>
+
+
+        <!-- TOTAL PRICE -->
+
+        <div class="booking-total">
+
+            <div>
+
+                <span>
+                    Total price
+                </span>
+
+                <small id="bookingDuration">
+                    Rental duration
+                </small>
+
+            </div>
+
+            <strong id="bookingPrice">
+                0 ₸
+            </strong>
+
+        </div>
+
+
+        <!-- BOOKING ERROR -->
+
+        <div id="bookingError"
+             class="form-error"
+             role="alert"
+             hidden>
+
+        </div>
+
+
+        <!-- CONFIRM BOOKING -->
+
+        <button type="submit"
+                id="bookingSubmit"
+                class="btn btn-primary btn-full">
+
+            Confirm booking
+
+        </button>
+
+    </form>
+
+</dialog>
+
+
+<!-- ================= BOOKING SUCCESS ================= -->
+
+<dialog id="successDialog"
+        class="modal success-modal">
+
+    <button type="button"
+            class="modal-close"
+            data-close="successDialog"
+            aria-label="Close">
+
+        ×
+
+    </button>
+
+    <div class="success-icon">
+        ✓
+    </div>
+
+    <h2>
+        Booking confirmed!
+    </h2>
+
+    <p>
+        Your dress has been successfully reserved.
+    </p>
+
+    <a href="/customer.html"
+       id="successAccountLink"
+       class="btn btn-primary btn-full">
+
+        View reservations
+
+    </a>
+
+    <button type="button"
+            class="btn btn-outline btn-full"
+            data-close="successDialog">
+
+        Continue browsing
+
+    </button>
+
+</dialog>
+
+
+<!-- ================= FOOTER ================= -->
+
+<footer class="footer">
+
+    <div class="footer-container">
+
+        <div class="footer-brand">
+
+            <span class="footer-crown">
+                ♕
+            </span>
+
+            <h3>
+                Belle & Bloom
+            </h3>
+
+            <p>
+                Dress Rental · Almaty
+            </p>
+
+        </div>
+
+        <div class="footer-navigation">
+
+            <a href="/index.html">
+                Home
+            </a>
+
+            <a href="/collection.html">
+                Collection
+            </a>
+
+            <a href="/login.html"
+               id="footerAccountLink">
+
+                My Account
+
+            </a>
+
+        </div>
+
+        <div class="footer-copyright">
+
+            © 2026 Belle & Bloom.
+            All rights reserved.
+
+        </div>
+
+    </div>
+
+</footer>
+
+
+<!-- ================= NOTIFICATION ================= -->
+
+<div id="toast"
+     class="toast"
+     role="status"
+     aria-live="polite"
+     hidden>
+
+</div>
+
+</body>
+</html>
